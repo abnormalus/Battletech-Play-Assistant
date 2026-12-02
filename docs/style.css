@@ -105,3 +105,7 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 #bsp-message:empty{display:none}
 
 .bsp-print-actions{margin:.7rem 0;gap:.45rem}
+
+.bsp-detail.homebrew{position:relative}
+.bsp-detail .bsp-homebrew{position:absolute;right:.7rem;top:.7rem;transform:rotate(23deg);color:#ff98a4;font-size:.69rem;font-weight:700;letter-spacing:.025em}
+.bsp-detail.homebrew .bsp-category{margin-right:4rem}
