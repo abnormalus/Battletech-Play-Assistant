@@ -344,7 +344,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  const homebrewLabel='<span class="bsp-homebrew">Homebrew</span>';
  function printCard({card,entry}){
   return '<article class="card'+(card.homebrew?' homebrew':'')+'">'+(card.homebrew?homebrewLabel:'')+'<header>'+face(card)+'<div><small>'+esc(card.kind+(card.role?' · '+card.role:''))+'</small><h2>'+esc(card.name)+'</h2></div></header>'+
-   facts(card,entry)+(card.role&&card.roleStatus!=='verified'&&!card.homebrew?'<p>'+esc(roleSources[card.roleStatus])+'</p>':'')+(card.specials&&card.specials!=='—'?'<p><strong>Specials</strong> '+esc(card.specials)+'</p>':'')+
+   facts(card,entry)+(card.specials&&card.specials!=='—'?'<p><strong>Specials</strong> '+esc(card.specials)+'</p>':'')+
    (card.notes?'<p>'+esc(card.notes)+'</p>':'')+'</article>';
  }
  function printable(cards){
