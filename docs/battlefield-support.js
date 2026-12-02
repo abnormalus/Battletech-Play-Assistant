@@ -168,8 +168,8 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  const uses=card=>card.uses||1;
  let filter='',kind='',scope='all',affordable=false,openEntry,openCard;
  const printSelection=new Set();
- const destroyCheckCard=byId.get('reference-destroy-check');
- let includeDestroyTable=false;
+ const referenceCards=catalog.filter(card=>card.checkTable||card.abilities);
+ let includeReferences=false;
  const roles=['Ambusher','Brawler','Fire Support','Juggernaut','Missile Boat','Scout','Skirmisher','Sniper','Striker','Transport'];
  const roleSources={verified:'Verified in supplied reference',provisional:'Provisional assignment',campaign:'Campaign utility role',homebrew:'Custom design'};
  let role='';
@@ -243,6 +243,15 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   "Mobile HQ":[18,807,249,203],
   "Savior Repair Vehicle":[272,807,243,203]
  };
+ const buildingIcons={
+  'objective-small-military':[322,32,292,301],
+  'objective-medium-industrial':[923,32,295,301],
+  'objective-medium-military':[1225,32,298,301],
+  'objective-hardened-military':[14,355,299,301],
+  'objective-large-industrial':[322,355,293,301],
+  'objective-large-military':[623,355,294,301],
+  'objective-large-hardened-military':[923,355,295,301]
+ };
  const emplacementIcons={
   'asset-mg-nest':[39,23,281,240],
   'asset-light-emplacement':[334,23,282,240],
@@ -258,10 +267,11 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   const support=supportIcons[card.id]||supportIcons[platform];
   const vehicle=vehicleIcons[platform];
   const turret=emplacementIcons[card.id]||(card.id.startsWith('asset-quad-medium-laser-turret')?[1217,23,283,240]:null);
-  const bounds=support||vehicle||turret;
+  const building=buildingIcons[card.id];
+  const bounds=building||support||vehicle||turret;
   if(!bounds)return '';
   const [x,y,width,height]=bounds;
-  const file=support?'bsp-support-icons.webp':vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons-v2.webp';
+  const file=building?'bsp-building-icons.webp':support?'bsp-support-icons.webp':vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons-v2.webp';
   const url=new URL(file,document.baseURI).href;
   return '<span class="bsp-thumb bsp-art" aria-hidden="true"><img alt="" src="'+esc(url)+'" style="width:'+
    (1536/width*100)+'%;height:'+(1024/height*100)+'%;left:'+(-x/width*100)+'%;top:'+(-y/height*100)+'%"></span>';
@@ -327,12 +337,14 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>';
  }
 
- function includeDestroyCheck(cards){
-  return includeDestroyTable&&!cards.some(({card})=>card===destroyCheckCard)?[...cards,{card:destroyCheckCard}]:cards;
+ function withReferences(cards){
+  if(!includeReferences)return cards;
+  const ids=new Set(cards.map(({card})=>card.id));
+  return [...cards,...referenceCards.filter(card=>!ids.has(card.id)).map(card=>({card}))];
  }
  function printControls(){
-  const count=printSelection.size+(includeDestroyTable&&!printSelection.has(destroyCheckCard.id)?1:0);
-  return '<label class="bsp-print-option"><input id="bsp-include-destroy" type="checkbox"'+(includeDestroyTable?' checked':'')+'> Include Destroy Check Table</label>'+'<button type="button" data-bsp-print="role"'+(role?'':' disabled')+'>Select role</button>'+
+  const count=printSelection.size+(includeReferences?referenceCards.filter(card=>!printSelection.has(card.id)).length:0);
+  return '<label class="bsp-print-option"><input id="bsp-include-references" type="checkbox"'+(includeReferences?' checked':'')+'> Include references</label>'+'<button type="button" data-bsp-print="role"'+(role?'':' disabled')+'>Select role</button>'+
    '<button type="button" data-bsp-print="category"'+(kind?'':' disabled')+'>Select category</button>'+
    '<button type="button" data-bsp-print="filtered">Select filtered</button><button type="button" data-bsp-print="all">Select all</button>'+
    '<button type="button" data-bsp-print="clear"'+(printSelection.size?'':' disabled')+'>Clear selection</button>'+
@@ -379,8 +391,8 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  }
  function printAction(action){
   if(action==='card'){if(openCard)openPrint([{card:openCard,entry:openEntry}]);return;}
-  if(action==='loadout'){openPrint(includeDestroyCheck(selected().entries.map(entry=>({card:byId.get(entry.asset),entry}))));return;}
-  if(action==='selected'){openPrint(includeDestroyCheck(catalog.filter(card=>printSelection.has(card.id)).map(card=>({card}))));return;}
+  if(action==='loadout'){openPrint(withReferences(selected().entries.map(entry=>({card:byId.get(entry.asset),entry}))));return;}
+  if(action==='selected'){openPrint(withReferences(catalog.filter(card=>printSelection.has(card.id)).map(card=>({card}))));return;}
   if(action==='clear')printSelection.clear();
   else if(action==='toggle'&&openCard){
    if(printSelection.has(openCard.id))printSelection.delete(openCard.id);
@@ -388,7 +400,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    show(openCard,openEntry);
   }else{
    const matches=action==='all'?catalog:action==='category'?catalog.filter(card=>inCategory(card,kind)):action==='role'?catalog.filter(card=>card.role===role):catalog.filter(shown);
-   for(const card of matches)if(card!==destroyCheckCard)printSelection.add(card.id);
+   for(const card of matches)if(!card.checkTable&&(!card.abilities||kind==='BSP Abilities'))printSelection.add(card.id);
   }
   refreshPrintControls();
  }
@@ -435,10 +447,10 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    if(event.target.id==='bsp-search'){filter=event.target.value;updateCatalog();}
   });
   document.addEventListener('change',event=>{
-   if(event.target.id==='bsp-include-destroy'){
-    includeDestroyTable=event.target.checked;
+   if(event.target.id==='bsp-include-references'){
+    includeReferences=event.target.checked;
     refreshPrintControls();
-    $('#bsp-include-destroy')?.focus();
+    $('#bsp-include-references')?.focus();
     return;
    }
    if(event.target.closest('#bsp-deployment-form')){previewDeployment();return;}
