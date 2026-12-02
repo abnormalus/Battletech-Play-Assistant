@@ -260,7 +260,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  };
  function art(card){
   if(card.id==='strike-bluff'){
-   const url=new URL('bsp-bluff.webp',document.baseURI).href;
+   const url=new URL('bsp-bluff-v2.webp',document.baseURI).href;
    return '<span class="bsp-thumb bsp-art" aria-hidden="true"><img alt="" src="'+esc(url)+'" style="width:100%;height:100%;left:0;top:0;object-fit:contain"></span>';
   }
   const platform=card.name.match(/^Warrior – H-[78]/)?.[0]||card.name.split(' – ')[0];
