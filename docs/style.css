@@ -66,3 +66,17 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 }
 
 .classic-pdf-view{width:100%;height:72vh;border:1px solid var(--line);background:white}
+
+.combat-tracker{border:1px solid var(--line);border-radius:.5rem;padding:.65rem;margin:.5rem 0}
+.combat-tracker h3,.combat-counter h4{margin:.2rem 0 .45rem}
+.combat-tracker button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-3px;background:var(--line)}
+.combat-controls,.combat-counter,.combat-locations{display:grid;gap:.4rem;margin-top:.45rem}
+.combat-counter{padding:.45rem 0;border-top:1px solid var(--line)}
+.combat-locations{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.combat-counter .combat-number{width:4.5rem;min-width:4.5rem}
+.combat-pips{display:flex;flex-wrap:wrap;gap:.28rem}
+.combat-pips button{min-width:2.3rem;min-height:2.3rem;padding:.2rem;border-radius:100%}
+.combat-crit{display:flex;gap:.55rem;align-items:center;min-height:2.25rem}
+.combat-crit input{width:auto}
+
+.combat-pips button[aria-pressed="true"]{background:#a32133;color:white;outline:none}

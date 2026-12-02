@@ -216,9 +216,9 @@ const BattleTechSheetData=(()=>{
       if(Number.isSafeInteger(shots)&&shots>=0)track.shots+=shots;
       else track.unknown++;
     }
-    return Array.from(tracks.values(),track=>{
+    return Array.from(tracks,([id,track])=>{
       const perRound=track.weapons||1;
-      return {...track,rounds:Math.floor(track.shots/perRound),remaining:track.shots%perRound};
+      return {id,...track,rounds:Math.floor(track.shots/perRound),remaining:track.shots%perRound};
     });
   }
   const weaponIndex=new Map();
@@ -246,5 +246,36 @@ const BattleTechSheetData=(()=>{
     const missile=cluster&&/^(LRM|SRM|MRM|ATM|MML|LRT|SRT|ROCKET_LAUNCHER)$/.test(kind);
     return {heat,damage:missile?damage+'/Msl':damage,min,short,medium,long};
   }
-  return {decode,isAmmo,ammoTracks,weaponStats};
+  function equipmentRows(items){
+    const grouped=new Map();
+    for(const item of items.filter(item=>!isAmmo(item))){
+      const placement=[...new Set(item.placement)].join('/');
+      const id=JSON.stringify([item.name,placement,item.shots]);
+      if(!grouped.has(id))grouped.set(id,{...item,id,placement,quantity:0});
+      grouped.get(id).quantity++;
+    }
+    return [...grouped.values()];
+  }
+  const vehicleCriticals=['Turret locked','Engine hit','Sensor +1','Sensor +2','Sensor +3','Sensors destroyed',
+    'Motive +1','Motive +2','Motive +3','Front stabilizer','Left stabilizer','Right stabilizer','Rear stabilizer','Turret stabilizer'];
+  function criticalRows(data){
+    if(data.vehicle)return vehicleCriticals.map(name=>({id:name,name}));
+    const fixed={
+      HD:['Life support','Sensors','Cockpit',null,'Sensors','Life support'],
+      CT:['Engine','Engine','Engine','Gyro','Gyro','Gyro','Gyro','Engine','Engine','Engine'],
+      LA:['Shoulder','Upper arm actuator','Lower arm actuator','Hand actuator'],
+      RA:['Shoulder','Upper arm actuator','Lower arm actuator','Hand actuator'],
+      LL:['Hip','Upper leg actuator','Lower leg actuator','Foot actuator'],
+      RL:['Hip','Upper leg actuator','Lower leg actuator','Foot actuator']
+    };
+    const slots=new Map();
+    for(const [code,components] of Object.entries(fixed)){
+      const names=/quad/i.test(data.motive)&&['LA','RA'].includes(code)?fixed.LL:components;
+      names.forEach((name,slot)=>{if(name)slots.set(code+'/'+slot,{code,slot,name});});
+    }
+    for(const slot of data.criticals)slots.set(slot.code+'/'+slot.slot,slot);
+    return Array.from(slots,([id,slot])=>({...slot,id,name:slot.code+' '+(slot.slot+1)+' · '+slot.name}));
+  }
+  const tracked=(combat,group,id,max)=>Math.max(0,Math.min(max,Number(combat?.[group]?.[id])||0));
+  return {decode,isAmmo,ammoTracks,weaponStats,equipmentRows,vehicleCriticals,criticalRows,tracked};
 })();

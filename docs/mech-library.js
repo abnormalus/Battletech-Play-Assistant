@@ -187,6 +187,119 @@ const MechLibrary = (() => {
     return {output,refresh};
   }
 
+
+  function combatTracker(panel,data,pilot,changed){
+    const trackers=[['armor','Armor'],['internal','Structure'],['ammo','Ammo'],['criticals','Critical hits'],['weapons','Destroyed weapons']];
+    const tabs=node('div','');tabs.className='actions';
+    const content=node('div','');content.className='combat-controls';
+    const title=node('h3','Combat tracker');
+    panel.replaceChildren(title,tabs,content);
+    let group='armor';
+    let selected;
+    const get=(key,id,max)=>BattleTechSheetData.tracked(pilot.combat,key,id,max);
+    function button(label,click){
+      const element=node('button',label);element.type='button';element.addEventListener('click',click);return element;
+    }
+    function change(key,id,count,max,update){
+      const value=Math.max(0,Math.min(max,Math.trunc(count)));
+      const map={...pilot.combat?.[key]};
+      if(value)map[id]=value;else delete map[id];
+      const next={...pilot.combat,[key]:map};
+      if(!pilot.saveCombat(next)){status.textContent='This unit has changed. Reopen the sheet to continue.';return;}
+      pilot.combat=next;
+      update();
+      changed();
+    }
+    function counter(label,key,id,max,step=1,pips=false){
+      const row=node('section','');row.className='combat-counter';
+      row.append(node('h4',label));
+      const actions=node('div','');actions.className='actions';
+      const total=node('output','');total.setAttribute('aria-live','polite');
+      const minus=button('Undo',()=>set(get(key,id,max)-1));
+      const plus=button(key==='ammo'?'Spend 1':key==='weapons'?'Destroy 1':'+1 damage',()=>set(get(key,id,max)+1));
+      const volley=step>1?button('Spend volley ('+step+')',()=>set(get(key,id,max)+step)):null;
+      const clear=button('Clear',()=>set(0));
+      const input=node('input','');input.type='number';input.min='0';input.max=String(max);input.step='1';
+      input.setAttribute('aria-label',label+' '+(key==='ammo'?'shots spent':key==='weapons'?'number destroyed':'damage'));
+      input.addEventListener('change',()=>set(Number(input.value)||0));
+      input.className='combat-number';
+      actions.append(minus,input,plus);
+      if(volley)actions.append(volley);
+      actions.append(clear,total);row.append(actions);
+      const dots=[];
+      if(pips&&max<=100){
+        const track=node('div','');track.className='combat-pips';
+        for(let point=1;point<=max;point++){
+          const pip=button(String(point),()=>set(get(key,id,max)===point?point-1:point));
+          pip.setAttribute('aria-label','Set '+label+' damage to '+point);
+          dots.push(pip);track.append(pip);
+        }
+        row.append(track);
+      }
+      function sync(){
+        const value=get(key,id,max);
+        input.value=String(value);
+        total.textContent=(max-value)+' / '+max+' '+(key==='ammo'?'shots remaining':key==='weapons'?'operational':'remaining');
+        minus.disabled=clear.disabled=value===0;plus.disabled=value===max;
+        if(volley)volley.disabled=max-value<step;
+        dots.forEach((pip,index)=>pip.setAttribute('aria-pressed',String(index<value)));
+        if(key==='armor'||key==='internal'){
+          for(const location of content.querySelectorAll('[data-location]')){
+            if(location.dataset.location===id)location.textContent=id+' '+(max-value)+'/'+max;
+          }
+        }
+      }
+      const set=value=>change(key,id,value,max,sync);
+      sync();return row;
+    }
+    function render(){
+      for(const tab of tabs.children)tab.setAttribute('aria-pressed',String(tab.dataset.group===group));
+      content.replaceChildren();
+      if(group==='armor'||group==='internal'){
+        const locations=data.locations.filter(location=>location[group]>0);
+        if(!locations.some(location=>location.label===selected))selected=locations[0]?.label;
+        const grid=node('div','');grid.className='combat-locations';
+        const editor=node('div','');
+        for(const location of locations){
+          const key=location.label,max=location[group];
+          const choice=button(key+' '+(max-get(group,key,max))+'/'+max,()=>{
+            selected=key;
+            for(const entry of grid.children)entry.setAttribute('aria-pressed',String(entry===choice));
+            editor.replaceChildren(counter(key,group,key,max,1,true));
+          });
+          choice.dataset.location=key;
+          choice.setAttribute('aria-pressed',String(key===selected));
+          grid.append(choice);
+          if(key===selected)editor.append(counter(key,group,key,max,1,true));
+        }
+        content.append(grid,editor);
+      }else if(group==='ammo'){
+        for(const track of BattleTechSheetData.ammoTracks(data.items)){
+          if(track.shots)content.append(counter(track.name,'ammo',track.id,track.shots,track.weapons));
+        }
+      }else if(group==='weapons'){
+        for(const item of BattleTechSheetData.equipmentRows(data.items)){
+          if(BattleTechSheetData.weaponStats(item.name,data.tech)||/ballistic|energy|missile|weapon/i.test(item.type)){
+            content.append(counter(item.name+' · '+(item.placement||'Unassigned location'),'weapons',item.id,item.quantity));
+          }
+        }
+      }else{
+        const criticals=BattleTechSheetData.criticalRows(data);
+        for(const crit of criticals){
+          const label=node('label',crit.name);label.className='combat-crit';
+          const box=node('input','');box.type='checkbox';box.checked=Boolean(get('criticals',crit.id,1));
+          box.addEventListener('change',()=>change('criticals',crit.id,Number(box.checked),1,()=>{}));
+          label.prepend(box);content.append(label);
+        }
+      }
+      if(!content.firstElementChild||!content.textContent.trim())content.append(node('p','No entries to track for this unit.'));
+    }
+    for(const [key,label] of trackers){
+      const tab=button(label,()=>{group=key;render();});
+      tab.dataset.group=key;tabs.append(tab);
+    }
+    render();
+  }
   async function openEntry(entry,configuration,onChange,pilot){
     const id=++requestId;
     const active=()=>id===requestId&&dialog.open;
@@ -197,10 +310,18 @@ const MechLibrary = (() => {
       if(!active())return;
       const toolbar=node('div','');toolbar.className='actions sheet-toolbar';
       let details=unitDetails(unit,configuration);
+      const combat=node('section','');combat.className='combat-tracker';
+      let repaint;
       const viewer=classicViewer(toolbar,entry.label,async templateFor=>{
         const selected=details,data=BattleTechSheetData.decode(unit,selected,pilot);
         return {pdf:await ClassicRecordPDF.fill(await templateFor(data),unit,selected,data,pilot)};
       },active);
+      function prepareTracker(){
+        if(pilot?.saveCombat)combatTracker(combat,{...BattleTechSheetData.decode(unit,details,pilot),tech:details.tech},pilot,()=>{
+          clearTimeout(repaint);repaint=setTimeout(()=>{if(active())viewer.refresh();},300);
+        });
+      }
+      prepareTracker();
       if(details.alternatives.length){
         const label=node('label','Configuration');
         const selection=node('select','');
@@ -212,6 +333,7 @@ const MechLibrary = (() => {
         selection.addEventListener('change',()=>{
           details=unitDetails(unit,selection.value);
           onChange?.(details);
+          prepareTracker();
           viewer.refresh();
         });
         label.append(selection);toolbar.prepend(label);
@@ -225,7 +347,7 @@ const MechLibrary = (() => {
         });
         toolbar.prepend(link);
       }else if(onChange&&configuration!==details.config)onChange(details);
-      sheet.replaceChildren(toolbar,viewer.output);
+      sheet.replaceChildren(toolbar,...(pilot?.saveCombat?[combat]:[]),viewer.output);
       await viewer.refresh();
     }catch(error){if(active())status.textContent=error.message;}
   }

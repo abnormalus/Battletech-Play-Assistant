@@ -198,6 +198,13 @@ function validated(source) {
       }
       if(group==='roster'){
         clean.id=acceptId(row.id,unitIds);
+        if(row.combat&&typeof row.combat==='object'){
+          clean.combat=Object.fromEntries(['armor','internal','ammo','weapons','criticals'].map(group=>{
+            const values=row.combat[group];
+            return [group,Object.fromEntries(Object.entries(values&&typeof values==='object'?values:{})
+              .filter(([key,value])=>key.length<=320&&Number.isSafeInteger(value)&&value>0&&value<=50000).slice(0,500))];
+          }));
+        }
         if(typeof row.config==='string')clean.config=row.config.slice(0,120);
         if(formationIds.has(row.formationId))clean.formationId=row.formationId;
         else if(typeof row.formation==='string'&&row.formation.trim()){
@@ -288,7 +295,14 @@ function totals() {
  if(advances)advances.textContent=fmt.format(state.pilots.reduce((sum,pilot)=>sum+numeric(pilot.advance),0));
  $('#campaignName').textContent=state.force.name || 'Campaign sheets';
 }
-function recordCrew(row){return {...state.pilots.find(pilot=>pilot.id===row.pilotId),damage:row.damage,repair:row.repair};}
+function recordCrew(row,editable=false){
+ const roster=state.roster;
+ return {...state.pilots.find(pilot=>pilot.id===row.pilotId),damage:row.damage,repair:row.repair,combat:row.combat,
+  saveCombat:editable?combat=>{
+   if(state.roster!==roster||!roster.includes(row))return false;
+   row.combat=combat;save();return true;
+  }:undefined};
+}
 function unitLabel(row,index){return row.unit||'Unit '+(index+1);}
 function unitLink(row,index) {
  const label=esc(unitLabel(row,index));
@@ -401,6 +415,7 @@ function applyUnitDetails(row,details,refresh=true){
 function saveRosterLink(row,ref,title,bv,input,details) {
  if(!state.roster.includes(row))return;
  const restoreFocus=document.activeElement===input;
+ if(row.sheet&&(row.sheet.path!==ref.path||row.sheet.repoId!==ref.repoId))delete row.combat;
  row.sheet=ref;row.unit=title;delete row.config;
  applyUnitDetails(row,details,false);
  if(bv!=='')row.bv=bv;
@@ -497,7 +512,7 @@ $('#panel').addEventListener('input',event=>{
   const container=event.target.closest('.row');
   if(row.sheet&&row.unit.trim()!==(previousValue||'').trim()){
    delete row.sheet;
-   row.bv='';row.scrap='';delete row.config;
+   row.bv='';row.scrap='';delete row.config;delete row.combat;
    container.querySelector('input[data-key="scrap"]').value='';
    container.querySelector('input[data-key="bv"]').value='';
    container.querySelector('[data-action="unlink-unit"]')?.remove();
@@ -539,7 +554,7 @@ $('#panel').addEventListener('click',event=>{
   });return;
  }
  if(action==='unlink-unit'){delete row.sheet;save();render();return;}
- if(action==='view-unit-sheet'){event.preventDefault();MechLibrary.view(row.sheet,row.config,details=>applyUnitDetails(row,details),recordCrew(row));return;}
+ if(action==='view-unit-sheet'){event.preventDefault();MechLibrary.view(row.sheet,row.config,details=>applyUnitDetails(row,details),recordCrew(row,true));return;}
  if(action==='formation-sheets'){
   const formation=button.dataset.formation;
   MechLibrary.formation(state.formations.find(item=>item.id===formation)?.name||'Unassigned',state.roster.filter(unit=>(unit.formationId||'')===formation).map(unit=>({...unit,pilot:recordCrew(unit)})));return;

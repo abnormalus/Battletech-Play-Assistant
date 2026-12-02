@@ -133,6 +133,10 @@ const ClassicRecordPDF=(()=>{
     document.addPage(page);
     const font=await document.embedFont(lib.StandardFonts.Helvetica);
     const color=lib.rgb(0.08,0.08,0.08);
+    const damageColor=lib.rgb(0.78,0.07,0.10);
+    function strike(x1,x2,y){
+      page.drawLine({start:{x:x1,y:page.getHeight()-y+2},end:{x:x2,y:page.getHeight()-y+2},thickness:.8,color:damageColor});
+    }
     function write(target,x,y,value,max=Infinity,size=7){
       let sanitized=safeText(value);
       while(sanitized&&font.widthOfTextAtSize(sanitized,size)>max)sanitized=sanitized.slice(0,-1);
@@ -210,7 +214,7 @@ const ClassicRecordPDF=(()=>{
       }
       return inside;
     }
-    function compartmentPips(polygon,location,count){
+    function compartmentPips(polygon,location,count,marked=0){
       if(!polygon||!Number.isInteger(count)||count<1)return;
       const xs=polygon.map(point=>point[0]),ys=polygon.map(point=>point[1]);
       const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
@@ -227,43 +231,38 @@ const ClassicRecordPDF=(()=>{
         const cx=(left+right)/2,cy=(top+bottom)/2;
         const distance=([x,y])=>((x-cx)/(right-left))**2+((y-cy)/(bottom-top))**2;
         points.sort((a,b)=>distance(a)-distance(b));
-        for(const [x,y] of points.slice(0,count)){
-          page.drawCircle({x,y:page.getHeight()-y,size:radius,borderWidth:Math.min(.55,spacing*.13),borderColor:color});
-        }
+        const usedPoints=points.slice(0,count).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+        usedPoints.forEach(([x,y],index)=>page.drawCircle({x,y:page.getHeight()-y,size:radius,borderWidth:Math.min(.55,spacing*.13),borderColor:color,...(index<marked?{color:damageColor,borderColor:damageColor}:{})}));
         return;
       }
       throw Error('There are too many armor points to fit inside '+location.toLowerCase()+'.');
     }
     const keyFor=location=>({Head:0,'Center torso':1,'Center torso rear':2,'Left torso':3,'Left torso rear':4,'Right torso':5,'Right torso rear':6,'Left arm':7,'Right arm':8,'Left leg':9,'Right leg':10,'Front left leg':7,'Front right leg':8,'Rear left leg':9,'Rear right leg':10,Front:0,Left:1,Right:2,Rear:3,Turret:4,'Second turret':5,Rotor:6}[location.label]);
     if(layout===layouts.mech)page.drawRectangle({x:474,y:page.getHeight()-94,width:21,height:28,color:lib.rgb(1,1,1)});
+    const tracked=(group,id,max)=>BattleTechSheetData.tracked(crew?.combat,group,id,max);
     for(const location of data.locations){
+      const armorDamage=tracked('armor',location.label,location.armor||0);
+      const internalDamage=tracked('internal',location.label,location.internal||0);
       if(layout===layouts.mech){
-        compartmentPips(bipedArmor[location.label],location.label,location.armor);
-        compartmentPips(bipedStructure[location.code],location.label+' structure',location.internal);
+        compartmentPips(bipedArmor[location.label],location.label,location.armor,armorDamage);
+        compartmentPips(bipedStructure[location.code],location.label+' structure',location.internal,internalDamage);
       }
       if(layout===layouts.ground){
-        compartmentPips(armorRegions[location.label],location.label,location.armor);
-        compartmentPips(structureRegions[location.label],location.label+' structure',location.internal);
+        compartmentPips(armorRegions[location.label],location.label,location.armor,armorDamage);
+        compartmentPips(structureRegions[location.label],location.label+' structure',location.internal,internalDamage);
       }
       const point=layout.armor[keyFor(location)];
       if(point&&location.armor!==undefined){
-        const formatted=String(location.armor);
+        const formatted=armorDamage?(location.armor-armorDamage)+'/'+location.armor:String(location.armor);
         put(point[0]-font.widthOfTextAtSize(formatted,6)/2,point[1],formatted,16,6);
       }
       const internal=layout.internal?.[location.code];
       if(internal&&location.internal!==undefined){
-        const formatted=String(location.internal);
+        const formatted=internalDamage?(location.internal-internalDamage)+'/'+location.internal:String(location.internal);
         put(internal[0]-font.widthOfTextAtSize(formatted,6)/2,internal[1],formatted,14,6);
       }
     }
-    const grouped=new Map();
-    for(const item of data.items.filter(item=>!BattleTechSheetData.isAmmo(item))){
-      const placement=[...new Set(item.placement)].join('/');
-      const key=JSON.stringify([item.name,placement,item.shots]);
-      if(!grouped.has(key))grouped.set(key,{...item,placement,quantity:0});
-      grouped.get(key).quantity++;
-    }
-    const items=[...grouped.values()];
+    const items=BattleTechSheetData.equipmentRows(data.items);
     const tracks=BattleTechSheetData.ammoTracks(data.items);
     const inventory=[...items.map(item=>({item})),...tracks.map(track=>({track}))];
     const available=(layout.rows-1)*10.8;
@@ -282,8 +281,10 @@ const ClassicRecordPDF=(()=>{
       const row=track&&display.length<=layout.rows?layout.rows-tracks.length+index-items.length:index;
       const y=layout.rowsY+row*spacing;
       if(item){
-        put(45,y,item.quantity,12,size);
+        const destroyed=tracked('weapons',item.id,item.quantity);
+        put(44,y,destroyed?(item.quantity-destroyed)+'/'+item.quantity:item.quantity,15,size);
         put(59,y,item.name,58,size);
+        if(destroyed===item.quantity)strike(59,116,y);
         put(120,y,item.placement,17,size);
         const stats=BattleTechSheetData.weaponStats(item.name,details.tech);
         if(stats){
@@ -297,12 +298,14 @@ const ClassicRecordPDF=(()=>{
       }else if(track){
         const remainder=track.remaining?' + '+track.remaining+' spare':'';
         const unknown=track.unknown?' + ?':'';
-        const summary=track.name+': '+track.shots+' shots'+
-          (track.weapons>1?' / '+track.rounds+' volleys':'')+remainder+unknown;
+        const spent=tracked('ammo',track.id,track.shots);
+        const remainingShots=track.shots-spent;
+        const summary=track.name+': '+(spent?remainingShots+'/'+track.shots:track.shots)+' shots'+
+          (track.weapons>1?' / '+Math.floor(remainingShots/track.weapons)+' volleys':'')+(spent?'':remainder)+unknown;
         const bubbles=track.rounds>0&&track.rounds<=15?track.rounds:0;
         put(44,y,summary,bubbles?125:193,size);
         for(let shot=0;shot<bubbles;shot++){
-          page.drawCircle({x:173+shot*4.35,y:page.getHeight()-y+2,size:1.55,borderWidth:.48,borderColor:color});
+          page.drawCircle({x:173+shot*4.35,y:page.getHeight()-y+2,size:1.55,borderWidth:.48,borderColor:color,...(shot>=Math.floor(remainingShots/(track.weapons||1))?{color:damageColor,borderColor:damageColor}:{})});
         }
       }else put(44,y,note,193,size);
     });
@@ -315,8 +318,22 @@ const ClassicRecordPDF=(()=>{
         put(target[0],target[1][slot.slot],slot.name,71,5.5);used.add(key);
       }
     }
+    if(!data.vehicle&&layout.critical){
+      for(const hit of BattleTechSheetData.criticalRows(data)){
+        const slot=layout.critical[hit.code];
+        if(slot?.[1][hit.slot]&&tracked('criticals',hit.id,1))strike(slot[0],slot[0]+Math.min(68,font.widthOfTextAtSize(safeText(hit.name.split(' · ').at(-1)),6)),slot[1][hit.slot]);
+      }
+    }
     if(data.vehicle){
       const notes=[];
+      const criticals=BattleTechSheetData.vehicleCriticals;
+      const boxes=[[312,203],[378,203],[345,214],[356,214],[367,214],[378,214],
+        [345,225],[356,225],[367,225],[290,244],[338,244],[378,244],[290,255],[338,255]];
+      for(const [index,id] of criticals.entries()){
+        if(!tracked('criticals',id,1))continue;
+        if(layout===layouts.ground)put(boxes[index][0]-2,boxes[index][1],'X',7,6);
+        else notes.push(id);
+      }
       if(crew?.special)notes.push('Abilities: '+crew.special);
       if(crew?.damage||crew?.repair)notes.push('Damage / repairs: '+[crew.damage,crew.repair].filter(Boolean).join(' / '));
       for(const location of data.locations){
