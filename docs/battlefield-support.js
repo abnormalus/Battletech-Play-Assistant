@@ -230,7 +230,7 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","pv":"17/20","mp":"3j",
   selected().entries.push({id:crypto.randomUUID(),asset:card.id,grade,cost:amount,used:0});
   return true;
  }
- function listen(){
+ function listen(renderCampaign){
   document.addEventListener('input',event=>{
    if(event.target.id==='bsp-search'){filter=event.target.value;updateCatalog();}
   });
@@ -249,7 +249,7 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","pv":"17/20","mp":"3j",
     const result=readDeployment(event.target);
     if(result.deployed>result.maxBV){$('#bsp-deployment-summary').textContent='Deployment exceeds '+money(result.maxBV)+' BV.';return;}
     Object.assign(selected(),{scale:result.scale,units:result.units.map(unit=>unit.id),pilots:result.units.map(unit=>unit.pilot?.id).filter(Boolean),deployed:result.deployed,budget:result.allowance,confirmed:true});
-    $('#bsp-deployment').close();active='bsp';save();render();
+    $('#bsp-deployment').close();active='bsp';save();renderCampaign();
     return;
    }
    if(!['bsp-budget','bsp-purchase'].includes(event.target.id))return;

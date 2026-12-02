@@ -1048,4 +1048,4 @@ window.setInterval(()=>{if(!document.hidden)syncCompany(false);},60000);
 
 render();
 restoreGitHub();
-BattlefieldSupport.listen();
+BattlefieldSupport.listen(render);
