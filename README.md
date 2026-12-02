@@ -38,6 +38,8 @@ Open a linked unit to view its filled Classic PDF. With GitHub connected, the fi
 
 ## Battlefield Support
 
-Select a contract offer, choose the track Scale and deploying units, and confirm the deployment. The monthly budget starts at 32 BSP per Scale and converts unused BV at 20 BV per BSP, up to another 32 BSP per Scale. In **Battlefield Support**, filter the catalog and add cards to each month’s loadout. PV1 is the Normal BSP price and PV2 is the Veteran price, displayed in quotes. Hinterlands BSP and campaign SP are shown separately. **Keep assets** copies unexpended assets from the previous month, charged to the destination month’s allowance. Use a card during play, or spend a minefield grouping one at a time.
+[Hot Spots: Hinterlands errata v2.41](https://battletech.com/wp-content/uploads/2025/09/Hot-Spots-Hinterlands-2025-08-25-v2.41.pdf)
+
+Select a contract offer, choose the track Scale and deploying units, and confirm the deployment. The monthly budget starts at 32 BSP per Scale and converts unused BV at 20 BV per BSP, up to another 32 BSP per Scale. In **Battlefield Support**, filter the catalog and add cards to each month’s loadout. Cards display the Normal and Veteran BSP prices, with the Veteran price in quotes where available. For assets updated by the August 2025 Hot Spots: Hinterlands errata, those revised prices replace earlier figures. Deployment uses base BV across pilot skill changes, as specified by the same errata. **Keep assets** copies unexpended assets from the previous month, charged to the destination month’s allowance. Use a card during play, or spend a minefield grouping one at a time.
 
 At **Resolve contract**, each pilot can train one skill by one rating. Pilots recorded as deployed in the contract pay the listed SP rate. Other pilots pay triple. Training applies to the pilot roster and the warchest ledger at settlement.

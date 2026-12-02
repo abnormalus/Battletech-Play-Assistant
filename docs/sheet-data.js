@@ -276,10 +276,6 @@ const BattleTechSheetData=(()=>{
     for(const slot of data.criticals)slots.set(slot.code+'/'+slot.slot,slot);
     return Array.from(slots,([id,slot])=>({...slot,id,name:slot.code+' '+(slot.slot+1)+' · '+slot.name}));
   }
-  function adjustedValue(bv,pilot){
-    const factor=crewFactors[num(pilot?.gunnery??'')]?.[num(pilot?.piloting??'')];
-    return Math.round((num(bv)??0)*(factor??1));
-  }
   const tracked=(combat,group,id,max)=>Math.max(0,Math.min(max,Number(combat?.[group]?.[id])||0));
-  return {decode,isAmmo,ammoTracks,weaponStats,equipmentRows,vehicleCriticals,criticalRows,tracked,adjustedValue};
+  return {decode,isAmmo,ammoTracks,weaponStats,equipmentRows,vehicleCriticals,criticalRows,tracked};
 })();
