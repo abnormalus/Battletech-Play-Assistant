@@ -5,7 +5,7 @@ const fields = {
  contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea']],
  employment: [['employer','Employer'],['unit','Unit'],['assignment','Assignment'],['forces','Forces committed'],['from','Start date','date'],['until','End date','date'],['location','Reporting location'],['transport','Transportation coverage %','number'],['pay','Monthly remuneration SP','number'],['support','Support and repairs'],['salvage','Salvage terms'],['command','Command rights'],['terms','Additional terms','textarea'],['employerSignature','Employer signatory'],['unitSignature','Unit signatory']],
  roster: [['unit','Unit / variant'],['bv','Battle Value','number'],['scrap','Scrap value SP','number'],['abilities','Unit abilities'],['damage','Damage','textarea'],['repair','Repair status'],['notes','In-play notes','textarea']],
- pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Special pilot abilities','textarea']],
+ pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Existing ability notes','textarea'],['legacySpaSlots','Existing noted ability count','number'],['legacySpaPoints','Existing noted SPA points','number']],
  ledger: [['date','Date','date'],['month','Month'],['event','Event'],['cost','Cost SP','number'],['cover','Coverage SP','number'],['paid','Paid SP','number'],['rep','Rep change','number']]
 };
 
@@ -113,7 +113,7 @@ function renderHistory() {
     '<time datetime="'+esc(entry.signedAt)+'">'+new Date(entry.signedAt).toLocaleDateString()+'</time></div><dl class="history-facts">'+
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+' · Month '+entry.resolution.month+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
-    (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+esc(row.skill)+' '+row.before+' → '+row.after+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
+    (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
     (c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
@@ -155,21 +155,61 @@ function skillTrainingCost(skill,rating,participated){
  const base=(skill==='gunnery'?100:50)*2**Math.max(0,5-current);
  return base*(participated?1:3);
 }
+function pilotUnit(pilot){return state.roster.find(unit=>unit.pilotId===pilot.id);}
 function renderFinalization(entry){
- const pilots=new Set(BattlefieldSupport.participation(entry));
+ const deployed=new Set(BattlefieldSupport.participation(entry));
  const list=$('#contractTraining');
  list.replaceChildren();
  for(const pilot of state.pilots){
+  const group=document.createElement('section');
+  group.className='spa-training';
   const label=document.createElement('label');
-  label.textContent=(pilot.name||'Unnamed pilot')+(pilots.has(pilot.id)?' · Deployed':' · Not deployed');
+  label.textContent=(pilot.name||'Unnamed pilot')+(deployed.has(pilot.id)?' · Deployed':' · Not deployed');
   const options=document.createElement('select');
   options.name='training-'+pilot.id;
   options.add(new Option('No advancement',''));
   for(const skill of ['gunnery','piloting']){
-   const price=skillTrainingCost(skill,pilot[skill],pilots.has(pilot.id));
+   const price=skillTrainingCost(skill,pilot[skill],deployed.has(pilot.id));
    if(price!==null)options.add(new Option((skill==='gunnery'?'Gunnery':'Piloting')+' '+pilot[skill]+' → '+(Number(pilot[skill])-1)+' · '+fmt.format(price)+' SP',skill));
   }
-  label.append(options);list.append(label);
+  const available=deployed.has(pilot.id)?SpecialPilotAbilities.choices(pilot,pilotUnit(pilot),state.spaRules):[];
+  for(const choice of available){
+   const suffix=choice.ability.id==='lucky'?' · '+choice.rank+' uses':'';
+   options.add(new Option(choice.ability.name+suffix+' · '+fmt.format(choice.points*200)+' SP',choice.key));
+  }
+  label.append(options);group.append(label);
+  const details=document.createElement('div');
+  group.append(details);
+  function showChoice(){
+   details.replaceChildren();
+   const choice=available.find(item=>item.key===options.value);
+   if(!choice)return;
+   const note=document.createElement('p');
+   note.textContent=choice.ability.summary+' · Campaign Operations p. '+choice.ability.page;
+   details.append(note);
+   const specialization=SpecialPilotAbilities.specializations[choice.ability.id];
+   if(specialization){
+    const select=choice.ability.id==='range-master';
+    const input=document.createElement(select?'select':'input');
+    input.name='specialization-'+pilot.id;
+    input.required=true;
+    if(select){
+     input.add(new Option('Choose a range band',''));
+     for(const range of ['Medium','Long','Extreme'])input.add(new Option(range,range));
+    }else input.maxLength=100;
+    const field=document.createElement('label');
+    field.textContent=specialization;field.append(input);details.append(field);
+   }
+   if(!state.spaRules.full){
+    const field=document.createElement('label');
+    field.className='inline-check';
+    const confirm=document.createElement('input');
+    confirm.type='checkbox';confirm.name='spa-card-'+pilot.id;confirm.required=true;
+    field.append(confirm,'Listed on an eligible MechWarrior card');details.append(field);
+   }
+  }
+  options.addEventListener('change',showChoice);
+  list.append(group);
  }
  if(!state.pilots.length)list.textContent='Add pilots on the Force sheet to train them after a future contract.';
  $('#trainingTotal').textContent='Training total: 0 SP';
@@ -179,14 +219,24 @@ function chosenTraining(entry,data){
  const deployed=new Set(BattlefieldSupport.participation(entry));
  return state.pilots.flatMap(pilot=>{
   const skill=data.get('training-'+pilot.id);
-  const cost=skillTrainingCost(skill,pilot[skill],deployed.has(pilot.id));
-  if(cost===null)return [];
-  return [{pilot,skill,cost,deployed:deployed.has(pilot.id)}];
+  const participated=deployed.has(pilot.id);
+  if(typeof skill==='string'&&skill.startsWith('spa:')){
+   const choice=participated&&SpecialPilotAbilities.choices(pilot,pilotUnit(pilot),state.spaRules).find(item=>item.key===skill);
+   if(!choice)return [{error:'An ability is no longer available for '+(pilot.name||'this pilot')+'.'}];
+   const specialization=String(data.get('specialization-'+pilot.id)||'').trim().slice(0,100);
+   let error;
+   if(SpecialPilotAbilities.specializations[choice.ability.id]&&!specialization)error='Choose a specialization for '+choice.ability.name+'.';
+   if(choice.ability.id==='range-master'&&!['Medium','Long','Extreme'].includes(specialization))error='Choose a supported Range Master band.';
+   if(!state.spaRules.full&&!data.has('spa-card-'+pilot.id))error='Confirm that '+choice.ability.name+' is on an eligible card.';
+   return [{pilot,choice,specialization,cost:choice.points*200,deployed:true,error}];
+  }
+  const cost=skillTrainingCost(skill,pilot[skill],participated);
+  return cost===null?[]:[{pilot,skill,cost,deployed:participated}];
  });
 }
 function updateTrainingTotal(event){
  const entries=resolvingContract?chosenTraining(resolvingContract,new FormData(event.currentTarget)):[];
- $('#trainingTotal').textContent='Training total: '+fmt.format(entries.reduce((total,row)=>total+row.cost,0))+' SP';
+ $('#trainingTotal').textContent='Training total: '+fmt.format(entries.reduce((total,row)=>total+(row.cost||0),0))+' SP';
 }
 let resolvingContract;
 function openResolution() {
@@ -207,12 +257,23 @@ function resolveContract(event) {
  const result=cleanResolution({...Object.fromEntries(form),month:state.month});
  if(!result)return;
  const training=chosenTraining(entry,form);
+ const invalid=training.find(row=>row.error);
+ if(invalid){$('#resolutionError').textContent=invalid.error;return;}
  const trainingCost=training.reduce((total,row)=>total+row.cost,0);
  if(trainingCost>0&&trainingCost>companyFinances(state).currentSP+result.paid+result.scrap){$('#resolutionError').textContent='Insufficient Warchest SP for training after settlement.';return;}
  if(training.length&&state.ledger.length>=999){$('#resolutionError').textContent='The ledger needs two free rows for settlement and training.';return;}
  entry.deployedPilots=BattlefieldSupport.participation(entry);
  if(state.support.plan?.id===entry.signedAt)entry.supportPlan=structuredClone(state.support.plan);
- entry.training=training.map(({pilot,skill,cost,deployed})=>{
+ entry.training=training.map(({pilot,skill,choice,specialization,cost,deployed})=>{
+  if(choice){
+   const item={id:choice.ability.id,specialization,rank:choice.rank,acquired:choice.existing?.acquired||localDate(),
+    points:choice.existing?(choice.existing.points??choice.existing.rank)+choice.points:choice.points};
+   pilot.spa=(pilot.spa||[]).filter(ability=>ability.id!==item.id).concat(item);
+   if(!choice.existing)pilot.advance=String(numeric(pilot.advance)+1);
+   const title=choice.ability.name+(specialization?' · '+specialization:'')+(item.id==='lucky'?' · '+item.rank+' uses':'');
+   pilot.training=[pilot.training,title+' · '+cost+' SP · '+entry.contract.name].filter(Boolean).join('\n');
+   return {pilotId:pilot.id,name:pilot.name||'Unnamed pilot',ability:title,abilityId:item.id,cost,deployed};
+  }
   const before=Number(pilot[skill]);pilot[skill]=String(before-1);pilot.advance=String(numeric(pilot.advance)+1);
   const description=(skill==='gunnery'?'Gunnery':'Piloting')+' '+before+' → '+(before-1)+' · '+cost+' SP · '+entry.contract.name;
   pilot.training=[pilot.training,description].filter(Boolean).join('\n');
@@ -226,7 +287,7 @@ function resolveContract(event) {
  save();render();notify('Contract resolved and settlement recorded.');
 }
 const storageKey = 'mercenaries-campaign-v1';
-const fresh = () => ({version:1,month:1,force:{},contract:{},employment:{},roster:[],pilots:[],formations:[],ledger:[],support:BattlefieldSupport.fresh(),board:{options:{traveling:6,model:'standard'}},history:[],draft:null});
+const fresh = () => ({version:1,month:1,force:{},contract:{},employment:{},roster:[],pilots:[],formations:[],ledger:[],support:BattlefieldSupport.fresh(),spaRules:SpecialPilotAbilities.defaults(),board:{options:{traveling:6,model:'standard'}},history:[],draft:null});
 function localDate(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');}
 const numeric = v => Number.isFinite(Number(v)) ? Number(v) : 0;
 function validated(source) {
@@ -234,11 +295,12 @@ function validated(source) {
  source={...source,roster:source.vehicleRoster??source.roster,pilots:source.pilotRoster??source.pilots,ledger:source.financialLedger??source.ledger};
  const cleaned = fresh();
  cleaned.support=BattlefieldSupport.restore(source.support);
+ cleaned.spaRules=SpecialPilotAbilities.restoreSettings(source.spaRules);
  const safeId=id=>typeof id==='string'&&/^[a-z0-9-]{1,72}$/i.test(id);
  const acceptId=(id,used)=>{const next=safeId(id)&&!used.has(id)?id:crypto.randomUUID();used.add(next);return next;};
  const pilotIds=new Set(), unitIds=new Set(), formationIds=new Set(), assigned=new Set();
  const formerNames=new Map(), legacyFormations=new Map();
- if(Array.isArray(source.pilots))cleaned.pilots=source.pilots.slice(0,1000).map(pilot=>({...values(pilot,'pilots'),id:acceptId(pilot.id,pilotIds)}));
+ if(Array.isArray(source.pilots))cleaned.pilots=source.pilots.slice(0,1000).map(pilot=>({...values(pilot,'pilots'),id:acceptId(pilot.id,pilotIds),spa:SpecialPilotAbilities.restoreAbilities(pilot.spa)}));
  if(Array.isArray(source.formations))cleaned.formations=source.formations.slice(0,1000).map(item=>({id:acceptId(item.id,formationIds),name:String(item.name??'').slice(0,120)}));
  cleaned.month=Number.isSafeInteger(source.month)&&source.month>0?source.month:1;
  function values(value, group) {
@@ -255,6 +317,8 @@ function validated(source) {
       }
       if(group==='roster'){
         clean.id=acceptId(row.id,unitIds);
+        if(typeof row.spaPlatform==='string'&&Object.hasOwn(SpecialPilotAbilities.platforms,row.spaPlatform))clean.spaPlatform=row.spaPlatform;
+        if(typeof row.spaDetected==='string'&&Object.hasOwn(SpecialPilotAbilities.platforms,row.spaDetected))clean.spaDetected=row.spaDetected;
         if(row.combat&&typeof row.combat==='object'){
           clean.combat=Object.fromEntries(['armor','internal','ammo','weapons','criticals'].map(group=>{
             const values=row.combat[group];
@@ -306,7 +370,7 @@ function validated(source) {
         resolution:cleanResolution(entry.resolution),
         deployedPilots:Array.isArray(entry.deployedPilots)?entry.deployedPilots.filter(id=>typeof id==='string').slice(0,1000):[],
         supportPlan:entry.supportPlan?BattlefieldSupport.restore({plan:entry.supportPlan}).plan:undefined,
-        training:Array.isArray(entry.training)?entry.training.filter(row=>row&&['gunnery','piloting'].includes(row.skill)).slice(0,1000).map(row=>({pilotId:String(row.pilotId||''),name:String(row.name||'').slice(0,120),skill:row.skill,before:numeric(row.before),after:numeric(row.after),cost:numeric(row.cost),deployed:row.deployed===true})):[],
+        training:Array.isArray(entry.training)?entry.training.filter(row=>row&&(['gunnery','piloting'].includes(row.skill)||typeof row.ability==='string')).slice(0,1000).map(row=>({pilotId:String(row.pilotId||''),name:String(row.name||'').slice(0,120),skill:row.skill,ability:typeof row.ability==='string'?row.ability.slice(0,250):undefined,abilityId:typeof row.abilityId==='string'?row.abilityId.slice(0,100):undefined,before:numeric(row.before),after:numeric(row.after),cost:numeric(row.cost),deployed:row.deployed===true})):[],
         key:contractKey(contract),reputationUsed:Math.max(0,Math.min(200,Math.floor(numeric(entry.reputationUsed)))),
        exchanges:Math.max(0,Math.min(2,Math.floor(numeric(entry.exchanges)))),
        steps:validSteps(entry.steps)||undefined,offeredSteps:validSteps(entry.offeredSteps)||undefined};
@@ -358,7 +422,8 @@ function totals() {
 }
 function recordCrew(row,editable=false){
  const roster=state.roster;
- return {...state.pilots.find(pilot=>pilot.id===row.pilotId),damage:row.damage,repair:row.repair,combat:row.combat,
+ const pilot=state.pilots.find(pilot=>pilot.id===row.pilotId);
+ return {...pilot,special:SpecialPilotAbilities.summarize(pilot),damage:row.damage,repair:row.repair,combat:row.combat,
   saveCombat:editable?combat=>{
    if(state.roster!==roster||!roster.includes(row))return false;
    row.combat=combat;save();return true;
@@ -375,11 +440,23 @@ function pilotOptions(row) {
   (pilot.availability?' · '+esc(pilot.availability):'')+'</option>').join('');
  return '<label>Assigned pilot<select data-pilot-unit="'+row.id+'"><option value="">Unassigned</option>'+options+'</select></label>'+
   (selected?'<p data-pilot-summary="'+esc(selected.id)+'">Gunnery '+esc(selected.gunnery||'—')+' · Piloting '+esc(selected.piloting||'—')+
-  '<br>Special pilot abilities: '+esc(selected.special||'—')+'</p>':'');
+  '<br>Special pilot abilities: '+esc(SpecialPilotAbilities.summarize(selected)||'—')+'</p>':'');
+}
+function spaSettingsPanel(){
+ const settings=SpecialPilotAbilities.settingsFields.map(([key,label])=>'<label class="inline-check"><input type="checkbox" data-spa-setting="'+key+'"'+
+  (state.spaRules[key]?' checked':'')+'>'+esc(label)+'</label>').join('');
+ return '<details class="sheet"><summary>Special Pilot Ability settings</summary><div class="fields">'+settings+
+  '<label>Iron Will cost<select data-spa-setting="iron"><option value="1"'+(state.spaRules.iron===1?' selected':'')+'>1 SPA point</option>'+
+  '<option value="2"'+(state.spaRules.iron===2?' selected':'')+'>2 SPA points</option></select></label></div>'+
+  '<p>Turn off the full catalog to require confirmation of an eligible MechWarrior card. If you entered abilities in a pilot’s notes, count their slots and points before purchasing more.</p></details>';
+}
+function spaPlatformField(row){
+ return '<label>SPA unit type<select data-spa-unit="'+esc(row.id)+'">'+Object.entries(SpecialPilotAbilities.platforms).map(([id,name])=>
+  '<option value="'+esc(id)+'"'+((row.spaPlatform||'')===id?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
 }
 function renderFormations() {
  const pilotRows=state.pilots.map((pilot,index)=>'<section class="row"><div class="section-head"><h3>'+esc(pilot.name||'New pilot')+
-  '</h3><button data-action="remove-pilot" data-index="'+index+'">Remove pilot</button></div><div class="fields">'+inputs('pilots',index)+'</div></section>').join('');
+  '</h3><button data-action="remove-pilot" data-index="'+index+'">Remove pilot</button></div><div class="fields">'+inputs('pilots',index)+'</div>'+(pilot.spa?.length?'<p>Purchased abilities: '+esc(SpecialPilotAbilities.summarize({...pilot,special:''}))+'</p>':'')+'</section>').join('');
  const units=state.roster.map((row,index)=>({row,index}));
  const groups=[...state.formations];
  if(units.some(({row})=>!row.formationId))groups.unshift({id:'',name:'Unassigned'});
@@ -390,9 +467,9 @@ function renderFormations() {
    '<button data-action="formation-sheets" data-formation="'+formation.id+'"'+(members.some(({row})=>row.sheet)?'':' disabled')+'>View formation sheets</button></div></div>'+
    members.map(({row,index})=>'<div class="row"><div class="section-head"><h4>'+unitLink(row,index)+(row.config?' · '+esc(row.config):'')+'</h4><div class="actions">'+
     '<button data-action="link-unit" data-index="'+index+'">'+(row.sheet?'Change linked sheet':'Find unit')+'</button>'+
-    '<button data-action="remove" data-group="roster" data-index="'+index+'">Remove unit</button></div></div><div class="fields">'+inputs('roster',index)+pilotOptions(row)+'</div></div>').join('')+'</section>';
+    '<button data-action="remove" data-group="roster" data-index="'+index+'">Remove unit</button></div></div><div class="fields">'+inputs('roster',index)+pilotOptions(row)+spaPlatformField(row)+'</div></div>').join('')+'</section>';
  }).join('');
- return '<section class="sheet"><div class="section-head"><h2>Pilot roster</h2><button data-action="add-pilot">+ Add pilot</button></div>'+pilotRows+'</section>'+
+ return spaSettingsPanel()+'<section class="sheet"><div class="section-head"><h2>Pilot roster</h2><button data-action="add-pilot">+ Add pilot</button></div>'+pilotRows+'</section>'+
   '<section class="sheet"><h2>Vehicle roster</h2><form id="formationForm" class="actions"><label>Formation name<input name="name" maxlength="120" required></label><button class="primary">+ Add formation</button></form></section>'+formations;
 }
 function render() {
@@ -471,6 +548,7 @@ function rosterNameInput(input) {
 function applyUnitDetails(row,details,refresh=true){
  if(!details||!state.roster.includes(row))return;
  if(details.config!==undefined)row.config=details.config;
+ if(details.spaDetected)row.spaDetected=details.spaDetected;
  if(details.scrap!==undefined)row.scrap=String(details.scrap);
  if(details.bv!==undefined&&details.bv!=='')row.bv=String(details.bv);
  if(refresh){save();render();}
@@ -567,7 +645,7 @@ $('#panel').addEventListener('input',event=>{
   }
   if(['gunnery','piloting','special'].includes(key)){
    for(const summary of document.querySelectorAll('[data-pilot-summary="'+row.id+'"]')){
-    summary.replaceChildren('Gunnery '+(row.gunnery||'—')+' · Piloting '+(row.piloting||'—'),document.createElement('br'),'Special pilot abilities: '+(row.special||'—'));
+    summary.replaceChildren('Gunnery '+(row.gunnery||'—')+' · Piloting '+(row.piloting||'—'),document.createElement('br'),'Special pilot abilities: '+(SpecialPilotAbilities.summarize(row)||'—'));
    }
   }
  }
@@ -575,7 +653,7 @@ $('#panel').addEventListener('input',event=>{
   const container=event.target.closest('.row');
   if(row.sheet&&row.unit.trim()!==(previousValue||'').trim()){
    delete row.sheet;
-   row.bv='';row.scrap='';delete row.config;delete row.combat;
+   row.bv='';row.scrap='';delete row.config;delete row.combat;delete row.spaDetected;
    container.querySelector('input[data-key="scrap"]').value='';
    container.querySelector('input[data-key="bv"]').value='';
    container.querySelector('[data-action="unlink-unit"]')?.remove();
@@ -653,6 +731,9 @@ $('#panel').addEventListener('click',event=>{
  if(action==='add') $('[data-group="'+group+'"][data-index="'+(state[group].length-1)+'"]')?.focus();
 });
 $('#panel').addEventListener('change',async event=>{
+ const {spaSetting,spaUnit}=event.target.dataset;
+ if(spaSetting){state.spaRules[spaSetting]=spaSetting==='iron'?Number(event.target.value):event.target.checked;save();return;}
+ if(spaUnit){const unit=state.roster.find(row=>row.id===spaUnit);if(unit){unit.spaPlatform=event.target.value;save();}return;}
  const unitId=event.target.dataset.pilotUnit;
  if(unitId){
   const unit=state.roster.find(row=>row.id===unitId);

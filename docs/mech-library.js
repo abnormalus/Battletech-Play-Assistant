@@ -132,7 +132,7 @@ const MechLibrary = (() => {
       config:selected?.getAttribute('name')||'',
       bv:field(selected,':scope > battle_value')||field(unit,':scope > battle_value'),
       scrap:Number.isFinite(tons)&&tons>0?tons*(/clan|mixed/i.test(tech)||/mixed/i.test(field(unit,':scope > baseloadout > info'))?15:10):undefined,
-      alternatives,selected,tech,tons
+      alternatives,selected,tech,tons,spaDetected:SpecialPilotAbilities.inspectDesign(unit)
     };
   }
 
