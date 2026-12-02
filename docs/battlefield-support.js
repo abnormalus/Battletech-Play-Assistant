@@ -363,7 +363,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   const pages=[];
   for(let i=0;i<cards.length;i+=9)pages.push('<section class="page">'+cards.slice(i,i+9).map(printCard).join('')+'</section>');
   return '<!doctype html><html lang="en"><meta charset="utf-8"><title>Battlefield Support cards</title><style>'+
-   '@page{margin:7mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eee;color:#171416}'+
+   '@page{margin:7mm;size:portrait}@page landscape-sheet{size:landscape;margin:7mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eee;color:#171416}'+
    '.instructions{max-width:195mm;margin:1rem auto;padding:.8rem;background:white}.instructions button{padding:.55rem;font:inherit}'+
    '.page{display:grid;grid-template-columns:repeat(3,63mm);grid-auto-rows:88mm;align-content:start;gap:0 1mm;width:191mm;margin:1rem auto}'+
    '.card{width:63mm;height:88mm;padding:3mm;border:.35mm solid #c04b57;background:#20181c;color:#fbf3f4;overflow:hidden;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}'+
@@ -372,12 +372,13 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    '.card h2{font-size:10pt;line-height:1.12;margin:1mm 0 0;overflow-wrap:anywhere}.card small{font-size:7pt}.card p{font-size:7.25pt;line-height:1.2;margin:1.8mm 0 0}'+
    '.bsp-thumb{display:grid;flex:0 0 11mm;height:11mm;place-content:center;border:.25mm solid #e45060;text-align:center;background:#4a222c}.bsp-thumb strong{font-size:9pt}.bsp-thumb small{font-size:5.5pt}'+
    '.bsp-thumb.bsp-art{display:block;position:relative;overflow:hidden;background:#211e19}.bsp-art img{position:absolute;display:block;max-width:none}'+
-   '.bsp-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm;margin:2.2mm 0 0}.bsp-facts div{background:#372329;padding:1mm}.bsp-facts dt{color:#ff929d;font-size:6pt;line-height:1.1}.bsp-facts dd{margin:.45mm 0 0;font-weight:bold;font-size:8pt;overflow-wrap:anywhere}'+
+   '.bsp-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm;margin:2.2mm 0 0}.bsp-facts div{background:#372329;padding:.75mm}.bsp-facts dt{color:#ff929d;font-size:6pt;line-height:1.1}.bsp-facts dd{margin:.45mm 0 0;font-weight:bold;font-size:8pt;overflow-wrap:anywhere}'+
    '.bsp-abilities{margin:1.8mm 0 0;font-size:7pt;line-height:1.13}.bsp-abilities div+div{margin-top:1mm}.bsp-abilities dt{color:#ff929d;font-weight:bold}.bsp-abilities dd{margin:.3mm 0 0}'+
    '.bsp-check-table{border-collapse:collapse;width:100%;margin-top:2mm;font-size:7pt;line-height:1.15;text-align:left}.bsp-check-table th,.bsp-check-table td{padding:.55mm 1mm;border-bottom:.2mm solid #68424c}.bsp-check-table th{color:#ff929d}'+
-   '@media print{body{background:white}.instructions{display:none}.page{margin:0;break-inside:avoid}.page:not(:last-child){break-after:page}}'+
-   '@media screen and (max-width:730px){.page{grid-template-columns:repeat(auto-fit,63mm);width:min(191mm,100%);justify-content:center;row-gap:1mm}.instructions{margin:.7rem}}'+
-   '</style><body><header class="instructions"><h1>Battlefield Support cards</h1><p>63 × 88 mm per card. Print at 100% or Actual Size in portrait. Turn off headers and footers. Enable background graphics for dark cards.</p><button id="print-cards">Print cards</button></header>'+pages.join('')+'</body></html>';
+   'body:not(.landscape) .card.homebrew .bsp-facts{grid-template-columns:repeat(4,minmax(0,1fr));gap:.65mm}body:not(.landscape) .card.homebrew .bsp-facts dd{font-size:7pt}.landscape .page{grid-template-columns:repeat(3,88mm);grid-auto-rows:63mm;width:266mm}.landscape .card{width:88mm;height:63mm}.landscape .card header{min-height:10mm;padding-bottom:1mm}.landscape .card .bsp-thumb{flex-basis:9mm;height:9mm}.landscape .card p{margin-top:1.15mm}.landscape .bsp-facts{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:1.25mm;gap:.65mm}.landscape .bsp-facts div{padding:.5mm}.landscape .bsp-facts dt{font-size:5.7pt}.landscape .bsp-facts dd{font-size:7pt;margin-top:.3mm}.landscape .bsp-abilities{columns:2;column-gap:2mm;font-size:6.75pt;line-height:1.1}.landscape .bsp-abilities div{break-inside:avoid;margin:0 0 .8mm}.landscape .bsp-check-table th,.landscape .bsp-check-table td{padding-block:.35mm}'+
+   '@media print{.landscape .page{page:landscape-sheet}body{background:white}.instructions{display:none}.page{margin:0;break-inside:avoid}.page:not(:last-child){break-after:page}}'+
+   '@media screen and (max-width:1050px){.landscape .page{grid-template-columns:repeat(auto-fit,88mm);width:min(266mm,100%);justify-content:center;row-gap:1mm}}@media screen and (max-width:730px){.page{grid-template-columns:repeat(auto-fit,63mm);width:min(191mm,100%);justify-content:center;row-gap:1mm}.instructions{margin:.7rem}}'+
+   '</style><body class="landscape"><header class="instructions"><h1>Battlefield Support cards</h1><p>Print at 100% or Actual Size. Turn off headers and footers. Enable background graphics for dark cards.</p><label>Card orientation <select id="card-orientation"><option value="landscape">Landscape (88 × 63 mm)</option><option value="portrait">Portrait (63 × 88 mm)</option></select></label> <button id="print-cards">Print cards</button></header>'+pages.join('')+'</body></html>';
  }
  function openPrint(cards){
   if(!cards.length)return;
@@ -387,6 +388,9 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   preview.document.write(printable(cards));
   preview.document.close();
   preview.document.querySelector('#print-cards').addEventListener('click',()=>preview.print());
+  preview.document.querySelector('#card-orientation').addEventListener('change',event=>{
+   preview.document.body.classList.toggle('landscape',event.target.value==='landscape');
+  });
   preview.opener=null;
  }
  function printAction(action){
