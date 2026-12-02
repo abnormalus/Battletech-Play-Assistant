@@ -21,7 +21,9 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
 
  const byId=new Map(catalog.map(card=>[card.id,card]));
  byId.set('asset-demolisher-heavy-tank-card',byId.get('asset-demolisher'));
- const types=[...new Set(catalog.map(card=>card.kind))].sort();
+ const referenceCards=catalog.filter(card=>card.checkTable||card.abilities);
+ const supportCatalog=catalog.filter(card=>!card.checkTable&&!card.abilities);
+ const types=[...new Set(supportCatalog.map(card=>card.kind))].sort();
  const categoryGroups=[
   ['air','Air assets'],['tanks','Tanks'],['homebrew','Homebrew']
  ];
@@ -168,7 +170,6 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  const uses=card=>card.uses||1;
  let filter='',kind='',scope='all',affordable=false,openEntry,openCard;
  const printSelection=new Set();
- const referenceCards=catalog.filter(card=>card.checkTable||card.abilities);
  let includeReferences=false;
  const roles=['Ambusher','Brawler','Fire Support','Juggernaut','Missile Boat','Scout','Skirmisher','Sniper','Striker','Transport'];
  const roleSources={verified:'Verified in supplied reference',provisional:'Provisional assignment',campaign:'Campaign utility role',homebrew:'Custom design'};
@@ -287,7 +288,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   return card.costs?(card.costs.length>1?card.costs[0]+' / “'+card.costs[1]+'” BSP':card.costs[0]+' BSP'):'Set mission cost';
  }
  function resultCards(){
-  const matches=catalog.filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
+  const matches=supportCatalog.filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
   return matches.length?matches.map(card=>'<button type="button" class="bsp-tile" data-bsp-card="'+card.id+'">'+face(card)+
    '<span><strong>'+esc(card.name)+'</strong><small>'+esc(card.kind+(card.role?' · '+card.role+(card.roleStatus==='provisional'?' (provisional)':''):''))+'</small><small>'+esc(costs(card))+'</small></span></button>').join(''):
    '<p>No support matches these filters.</p>';
@@ -431,8 +432,8 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    else printSelection.add(openCard.id);
    show(openCard,openEntry);
   }else{
-   const matches=action==='all'?catalog:action==='category'?catalog.filter(card=>inCategory(card,kind)):action==='role'?catalog.filter(card=>card.role===role):catalog.filter(shown);
-   for(const card of matches)if(!card.checkTable&&(!card.abilities||kind==='BSP Abilities'))printSelection.add(card.id);
+   const matches=action==='all'?supportCatalog:action==='category'?supportCatalog.filter(card=>inCategory(card,kind)):action==='role'?supportCatalog.filter(card=>card.role===role):supportCatalog.filter(shown);
+   for(const card of matches)printSelection.add(card.id);
   }
   refreshPrintControls();
  }
