@@ -103,3 +103,5 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 .bsp-card-actions label{margin:.5rem 0}
 .bsp-card-actions output{color:#ff8792;font-weight:700}
 #bsp-message:empty{display:none}
+
+.bsp-print-actions{margin:.7rem 0;gap:.45rem}

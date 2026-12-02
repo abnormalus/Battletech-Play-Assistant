@@ -4,6 +4,16 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","mp":"3j","tmm":"2","ra
  const byId=new Map(catalog.map(card=>[card.id,card]));
  byId.set('asset-demolisher-heavy-tank-card',byId.get('asset-demolisher'));
  const types=[...new Set(catalog.map(card=>card.kind))].sort();
+ const categoryGroups=[
+  ['air','Air assets'],['tanks','Tanks'],['skirmish','Skirmishers (6+ MP)']
+ ];
+ function inCategory(card,category){
+  if(!category)return true;
+  if(category==='air')return ['VTOL','Aerospace','Defense'].includes(card.kind);
+  if(category==='tanks')return card.kind==='Tracked'||/^(Hetzer|Condor|Drillson|Epona|Hephaestus)\b/.test(card.name);
+  if(category==='skirmish')return ['Tracked','Wheeled','Hover'].includes(card.kind)&&parseInt(card.mp,10)>=6;
+  return card.kind===category;
+ }
  const glyph={'Battle Armor':'BA','Infantry':'IN','Emplacement':'EM','Tracked':'TR','Missile & artillery carrier':'MC',
   'Hover':'HV','Wheeled':'WH','VTOL':'VT','Logistics & command':'LC','Aerospace':'AS','Defense':'AD','Artillery':'AR','Minefield':'MF'};
  const fresh=()=>({name:'',budget:null,entries:[],plan:null});
@@ -139,10 +149,11 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","mp":"3j","tmm":"2","ra
  const remaining=()=>budget()-allocated();
  const uses=card=>card.uses||1;
  let filter='',kind='',scope='all',affordable=false,openEntry,openCard;
+ const printSelection=new Set();
  function shown(card){
   const normalized=(card.name+' '+card.kind+' '+(card.specials||'')).toLowerCase();
   return (!filter||normalized.includes(filter.trim().toLowerCase()))&&
-   (!kind||card.kind===kind)&&(scope==='all'||(scope==='strikes')===Boolean(card.strike))&&
+   inCategory(card,kind)&&(scope==='all'||(scope==='strikes')===Boolean(card.strike))&&
    (!affordable||card.costs?.some(cost=>cost<=remaining()));
  }
  function money(value){return fmt.format(value);}
@@ -178,15 +189,15 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","mp":"3j","tmm":"2","ra
    '<dl class="bsp-totals"><div><dt>Allowance</dt><dd>'+money(budget())+'</dd></div><div><dt>Allocated</dt><dd>'+money(allocated())+'</dd></div>'+
    '<div><dt>Remaining</dt><dd>'+money(remaining())+'</dd></div><div><dt>Expended</dt><dd>'+mission.entries.filter(x=>x.used===uses(byId.get(x.asset))).length+'</dd></div></dl>'+
    (remaining()<0?'<p role="alert">The loadout is over budget. Increase the allowance or remove unused support.</p>':'')+'</section>'+
-   '<section class="sheet"><h2>Mission loadout</h2><div class="bsp-grid">'+loadout()+'</div></section>'+
+   '<section class="sheet"><div class="section-head"><h2>Mission loadout</h2><button type="button" data-bsp-print="loadout"'+(mission.entries.length?'':' disabled')+'>Print loadout</button></div><div class="bsp-grid">'+loadout()+'</div></section>'+
    '<section class="sheet"><h2>Support catalog</h2><div class="fields">'+
    '<label>Search assets and strikes<input type="search" id="bsp-search" value="'+esc(filter)+'"></label>'+
    '<label>Support<select id="bsp-scope">'+[['all','All support'],['assets','Assets'],['strikes','Strikes']].map(([id,label])=>
      '<option value="'+id+'"'+(scope===id?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-   '<label>Category<select id="bsp-kind"><option value="">All categories</option>'+types.map(type=>
-     '<option'+(kind===type?' selected':'')+'>'+esc(type)+'</option>').join('')+'</select></label>'+
+   '<label>Category<select id="bsp-kind"><option value="">All categories</option>'+[...categoryGroups,...types.map(type=>[type,type])].map(([id,label])=>
+     '<option value="'+esc(id)+'"'+(kind===id?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
    '<label class="inline-check"><input type="checkbox" id="bsp-affordable" '+(affordable?'checked':'')+'> Within remaining BSP</label>'+
-   '</div><div id="bsp-results" class="bsp-grid">'+resultCards()+'</div></section>';
+   '</div><div class="actions bsp-print-actions" id="bsp-print-actions">'+printControls()+'</div><div id="bsp-results" class="bsp-grid">'+resultCards()+'</div></section>';
  }
  function facts(card,entry){
   const stats=card.strike?[['BSP cost',card.costs[0]],['BV equivalent',card.bv],['Target number',card.tn],['Damage',card.dv]]:
@@ -195,6 +206,62 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","mp":"3j","tmm":"2","ra
     ['Damage',card.dv],['Destroy check',card.dc],['Damage threshold',card.th]];
   return '<dl class="bsp-facts">'+stats.filter(([,value])=>value!==undefined&&value!==null).map(([label,value])=>
    '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>';
+ }
+
+ function printControls(){
+  return '<button type="button" data-bsp-print="category"'+(kind?'':' disabled')+'>Select category</button>'+
+   '<button type="button" data-bsp-print="filtered">Select filtered</button><button type="button" data-bsp-print="all">Select all</button>'+
+   '<button type="button" data-bsp-print="clear"'+(printSelection.size?'':' disabled')+'>Clear selection</button>'+
+   '<button type="button" class="primary" data-bsp-print="selected"'+(printSelection.size?'':' disabled')+'>Print selected ('+printSelection.size+')</button>';
+ }
+ function refreshPrintControls(){
+  const actions=$('#bsp-print-actions');if(actions)actions.innerHTML=printControls();
+ }
+ function printCard({card,entry}){
+  return '<article class="card"><header>'+face(card)+'<div><small>'+esc(card.kind)+'</small><h2>'+esc(card.name)+'</h2></div></header>'+
+   facts(card,entry)+(card.specials&&card.specials!=='—'?'<p><strong>Specials</strong> '+esc(card.specials)+'</p>':'')+
+   (card.notes?'<p>'+esc(card.notes)+'</p>':'')+'</article>';
+ }
+ function printable(cards){
+  const pages=[];
+  for(let i=0;i<cards.length;i+=9)pages.push('<section class="page">'+cards.slice(i,i+9).map(printCard).join('')+'</section>');
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><title>Battlefield Support cards</title><style>'+
+   '@page{margin:7mm}*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#eee;color:#171416}'+
+   '.instructions{max-width:195mm;margin:1rem auto;padding:.8rem;background:white}.instructions button{padding:.55rem;font:inherit}'+
+   '.page{display:grid;grid-template-columns:repeat(3,63mm);grid-auto-rows:88mm;align-content:start;gap:0 1mm;width:191mm;margin:1rem auto}'+
+   '.card{width:63mm;height:88mm;padding:3mm;border:.35mm solid #c04b57;background:#20181c;color:#fbf3f4;overflow:hidden;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}'+
+   '.card header{display:flex;align-items:center;gap:2mm;padding-bottom:2mm;border-bottom:.35mm solid #e45060;min-height:13mm;color:#ff7f8a}'+
+   '.card h2{font-size:10pt;line-height:1.12;margin:1mm 0 0;overflow-wrap:anywhere}.card small{font-size:7pt}.card p{font-size:7.25pt;line-height:1.2;margin:1.8mm 0 0}'+
+   '.bsp-thumb{display:grid;flex:0 0 11mm;height:11mm;place-content:center;border:.25mm solid #e45060;text-align:center;background:#4a222c}.bsp-thumb strong{font-size:9pt}.bsp-thumb small{font-size:5.5pt}'+
+   '.bsp-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm;margin:2.2mm 0 0}.bsp-facts div{background:#372329;padding:1mm}.bsp-facts dt{color:#ff929d;font-size:6pt;line-height:1.1}.bsp-facts dd{margin:.45mm 0 0;font-weight:bold;font-size:8pt;overflow-wrap:anywhere}'+
+   '@media print{body{background:white}.instructions{display:none}.page{margin:0;break-inside:avoid}.page:not(:last-child){break-after:page}}'+
+   '@media screen and (max-width:730px){.page{grid-template-columns:repeat(auto-fit,63mm);width:min(191mm,100%);justify-content:center;row-gap:1mm}.instructions{margin:.7rem}}'+
+   '</style><body><header class="instructions"><h1>Battlefield Support cards</h1><p>63 × 88 mm per card. Print at 100% or Actual Size in portrait. Turn off headers and footers. Enable background graphics for dark cards.</p><button id="print-cards">Print cards</button></header>'+pages.join('')+'</body></html>';
+ }
+ function openPrint(cards){
+  if(!cards.length)return;
+  const preview=window.open('','_blank');
+  if(!preview){notify('Allow pop-ups for the Play Assistant to open the card print preview.');return;}
+  preview.document.open();
+  preview.document.write(printable(cards));
+  preview.document.close();
+  preview.document.querySelector('#print-cards').addEventListener('click',()=>preview.print());
+  preview.opener=null;
+ }
+ function printAction(action){
+  if(action==='card'){if(openCard)openPrint([{card:openCard,entry:openEntry}]);return;}
+  if(action==='loadout'){openPrint(selected().entries.map(entry=>({card:byId.get(entry.asset),entry})));return;}
+  if(action==='selected'){openPrint(catalog.filter(card=>printSelection.has(card.id)).map(card=>({card})));return;}
+  if(action==='clear')printSelection.clear();
+  else if(action==='toggle'&&openCard){
+   if(printSelection.has(openCard.id))printSelection.delete(openCard.id);
+   else printSelection.add(openCard.id);
+   show(openCard,openEntry);
+  }else{
+   const matches=action==='all'?catalog:action==='category'?catalog.filter(card=>inCategory(card,kind)):catalog.filter(shown);
+   for(const card of matches)printSelection.add(card.id);
+  }
+  refreshPrintControls();
  }
  function show(card,entry){
   openCard=card;openEntry=entry;
@@ -216,6 +283,7 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","mp":"3j","tmm":"2","ra
    body.insertAdjacentHTML('beforeend','<form id="bsp-purchase" class="bsp-card-actions">'+grades+fallback+
     '<p>Remaining budget <strong>'+money(remaining())+' BSP</strong></p><button class="primary" type="submit">Add to mission loadout</button></form>');
   }
+  body.insertAdjacentHTML('beforeend','<div class="actions bsp-print-actions"><button type="button" data-bsp-print="card">Print card</button><button type="button" data-bsp-print="toggle">'+(printSelection.has(card.id)?'Remove from print selection':'Add to print selection')+'</button></div>');
   if(!dialog.open)dialog.showModal();
  }
  function refresh(){
@@ -223,7 +291,7 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","mp":"3j","tmm":"2","ra
   save();
  }
  function updateCatalog(){
-  const list=$('#bsp-results');if(list)list.innerHTML=resultCards();
+  const list=$('#bsp-results');if(list)list.innerHTML=resultCards();refreshPrintControls();
  }
  function add(card,grade,manualCost){
   const amount=card.costs?(card.costs[grade]??card.costs[0]):manualCost;
@@ -273,6 +341,8 @@ const catalog=[{"name":"Elemental","kind":"Battle Armor","mp":"3j","tmm":"2","ra
    refresh();
   });
   document.addEventListener('click',event=>{
+   const print=event.target.closest('[data-bsp-print]');
+   if(print){printAction(print.dataset.bspPrint);return;}
    const button=event.target.closest('[data-bsp-card],[data-bsp-entry],[data-bsp-deploy],[data-bsp-keep],[data-bsp-reset],[data-bsp-use],[data-bsp-undo],[data-bsp-remove]');
    if(!button)return;
    const message=$('#bsp-message');message.textContent='';
