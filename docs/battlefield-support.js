@@ -172,7 +172,63 @@ const catalog=[...targetBuildings,{"name":"Elemental","kind":"Battle Armor","mp"
    (!affordable||card.costs?.some(cost=>cost<=remaining()));
  }
  function money(value){return fmt.format(value);}
+ const vehicleIcons={
+  "Behemoth":[10,16,248,195],
+  "Demolisher":[258,16,246,195],
+  "Eurus":[504,16,228,195],
+  "Manticore":[732,16,219,195],
+  "Ontos":[951,16,201,195],
+  "Patton":[1152,16,203,195],
+  "Schrek":[1355,16,178,195],
+  "Sturmfeur":[10,224,236,187],
+  "Von Luckner":[246,224,247,187],
+  "Bulldog":[493,224,220,187],
+  "Enyo":[713,224,219,187],
+  "Galleon":[932,224,204,187],
+  "Vedette":[1136,224,205,187],
+  "Hetzer":[1341,224,192,187],
+  "Skulker":[10,425,228,181],
+  "LRM Carrier":[238,425,227,181],
+  "SRM Carrier":[465,425,223,181],
+  "Pike":[688,425,210,181],
+  "Arrow IV Carrier":[898,425,217,181],
+  "Mobile Long Tom":[1115,425,218,181],
+  "Condor":[1333,425,200,181],
+  "Drillson":[10,618,227,179],
+  "Epona":[237,618,229,179],
+  "Hephaestus":[466,618,226,179],
+  "J. Edgar":[692,618,212,179],
+  "Maxim":[904,618,212,179],
+  "Pegasus":[1116,618,212,179],
+  "Savannah Master":[1328,618,205,179],
+  "Warrior – H-7":[10,811,225,194],
+  "Warrior – H-8":[235,811,215,194],
+  "Coolant Truck":[450,811,217,194],
+  "MASH Truck":[667,811,198,194],
+  "Mobile HQ":[865,811,230,194],
+  "Ordnance Transport":[1095,811,221,194],
+  "Savior Repair Vehicle":[1316,811,217,194]
+ };
+ const emplacementIcons={
+  'asset-light-emplacement':[83,73,416,312],
+  'asset-medium-emplacement':[1027,73,424,312],
+  'asset-heavy-emplacement':[552,73,424,312]
+ };
+ function art(card){
+  const platform=card.name.match(/^Warrior – H-[78]/)?.[0]||card.name.split(' – ')[0];
+  const vehicle=vehicleIcons[platform];
+  const turret=emplacementIcons[card.id]||(card.id.startsWith('asset-quad-medium-laser-turret')?[1026,526,426,311]:null);
+  const bounds=vehicle||turret;
+  if(!bounds)return '';
+  const [x,y,width,height]=bounds;
+  const file=vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons.webp';
+  const url=new URL(file,document.baseURI).href;
+  return '<span class="bsp-thumb bsp-art" aria-hidden="true"><img alt="" src="'+esc(url)+'" style="width:'+
+   (1536/width*100)+'%;height:'+(1024/height*100)+'%;left:'+(-x/width*100)+'%;top:'+(-y/height*100)+'%"></span>';
+ }
  function face(card){
+  const icon=art(card);
+  if(icon)return icon;
   const id=card.name.split(/[\s–·]+/).filter(Boolean).map(word=>word[0]).join('').slice(0,3).toUpperCase();
   return '<span class="bsp-thumb" aria-hidden="true"><small>'+esc(card.printOnly?(card.checkTable?'REF':'OBJ'):(glyph[card.kind]||'BS'))+'</small><strong>'+esc(id)+'</strong></span>';
  }
@@ -262,6 +318,7 @@ const catalog=[...targetBuildings,{"name":"Elemental","kind":"Battle Armor","mp"
    '.card.homebrew{position:relative}.card.homebrew header{padding-right:12mm}.card .bsp-homebrew{position:absolute;z-index:1;right:.9mm;top:2.8mm;transform:rotate(23deg);font-size:5pt;font-weight:700;color:#ff9ba6;letter-spacing:.02em}'+
    '.card h2{font-size:10pt;line-height:1.12;margin:1mm 0 0;overflow-wrap:anywhere}.card small{font-size:7pt}.card p{font-size:7.25pt;line-height:1.2;margin:1.8mm 0 0}'+
    '.bsp-thumb{display:grid;flex:0 0 11mm;height:11mm;place-content:center;border:.25mm solid #e45060;text-align:center;background:#4a222c}.bsp-thumb strong{font-size:9pt}.bsp-thumb small{font-size:5.5pt}'+
+   '.bsp-thumb.bsp-art{display:block;position:relative;overflow:hidden;background:#211e19}.bsp-art img{position:absolute;display:block;max-width:none}'+
    '.bsp-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1mm;margin:2.2mm 0 0}.bsp-facts div{background:#372329;padding:1mm}.bsp-facts dt{color:#ff929d;font-size:6pt;line-height:1.1}.bsp-facts dd{margin:.45mm 0 0;font-weight:bold;font-size:8pt;overflow-wrap:anywhere}'+
    '.bsp-check-table{border-collapse:collapse;width:100%;margin-top:2mm;font-size:7pt;line-height:1.15;text-align:left}.bsp-check-table th,.bsp-check-table td{padding:.55mm 1mm;border-bottom:.2mm solid #68424c}.bsp-check-table th{color:#ff929d}'+
    '@media print{body{background:white}.instructions{display:none}.page{margin:0;break-inside:avoid}.page:not(:last-child){break-after:page}}'+

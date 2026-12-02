@@ -115,3 +115,5 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 .bsp-check-table th{color:#ff929d}
 .bsp-print-option{display:inline-flex;align-items:center;gap:.4rem}
 .bsp-print-option input{width:auto;margin:0}
+
+.bsp-thumb.bsp-art{display:block;position:relative;overflow:hidden;background:#211e19}.bsp-art img{position:absolute;display:block;max-width:none}
