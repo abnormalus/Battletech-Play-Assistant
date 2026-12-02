@@ -6,7 +6,7 @@ const fields = {
  employment: [['employer','Employer'],['unit','Unit'],['assignment','Assignment'],['forces','Forces committed'],['from','Start date','date'],['until','End date','date'],['location','Reporting location'],['transport','Transportation coverage %','number'],['pay','Monthly remuneration SP','number'],['support','Support and repairs'],['salvage','Salvage terms'],['command','Command rights'],['terms','Additional terms','textarea'],['employerSignature','Employer signatory'],['unitSignature','Unit signatory']],
  roster: [['unit','Unit / variant'],['bv','Battle Value','number'],['scrap','Scrap value SP','number'],['abilities','Unit abilities'],['damage','Damage','textarea'],['repair','Repair status'],['notes','In-play notes','textarea']],
  pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Existing ability notes','textarea'],['legacySpaSlots','Existing noted ability count','number'],['legacySpaPoints','Existing noted SPA points','number']],
- ledger: [['date','Date','date'],['month','Month'],['event','Event'],['cost','Cost SP','number'],['cover','Coverage SP','number'],['paid','Paid SP','number'],['rep','Rep change','number']]
+ ledger: [['date','Date','date'],['month','Month'],['event','Event'],['cost','Cost SP','number'],['cover','Coverage SP','number'],['paid','Paid SP','number'],['rep','Rep change','number'],['notes','Notes']]
 };
 
 const negotiationTerms = {
@@ -117,14 +117,39 @@ function renderHistory() {
     (c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
-  campaignTimePanel()+(list||'<p>Sign a contract from the Contract sheet to start the company’s history.</p>');
+  campaignTimePanel()+spActivityLog()+(list||'<p>Sign a contract from the Contract sheet to start the company’s history.</p>');
 }
 
+const spEvents={gain:'SP gain',spend:'SP expense',travel:'Off-contract travel'};
 const outcomes=['Completed','Failed','Terminated'];
 function cleanResolution(value) {
  if(!outcomes.includes(value?.outcome)||!Number.isSafeInteger(value.month)||value.month<1)return undefined;
  return {outcome:value.outcome,month:value.month,paid:Math.max(0,numeric(value.paid)),
   scrap:Math.max(0,numeric(value.scrap)),rep:numeric(value.rep),notes:String(value.notes??'').slice(0,12000)};
+}
+function spActivityLog(){
+ const rows=state.ledger.filter(row=>Object.hasOwn(spEvents,row.kind)).reverse();
+ if(!rows.length)return '';
+ return '<details class="sheet"><summary>SP activity ('+rows.length+')</summary><ul>'+rows.map(row=>{
+  const change=numeric(row.paid)+numeric(row.cover)-numeric(row.cost);
+  return '<li>'+esc(row.date||'')+' · Month '+esc(row.month)+' · '+esc(row.event)+' · '+(change>0?'+':'')+fmt.format(change)+' SP'+
+   (row.notes?' · '+esc(row.notes):'')+'</li>';
+ }).join('')+'</ul></details>';
+}
+function spTransactionForm(onContract){
+ return '<details><summary>Record SP gain or expense</summary><form id="spTransactionForm">'+
+  '<div class="fields"><label>Transaction<select name="kind"><option value="gain">SP gain</option><option value="spend">SP expense</option>'+
+  (onContract?'':'<option value="travel">Off-contract travel</option>')+'</select></label>'+
+  '<label>Amount (SP)<input type="number" name="amount" min="1" step="1" max="'+Number.MAX_SAFE_INTEGER+'" required></label>'+
+  '<label>Notes<input name="notes" maxlength="12000" placeholder="Mech trade, travel destination, or other event"></label></div>'+
+  '<div class="actions"><button type="submit">Record transaction</button></div><p role="status"></p></form></details>';
+}
+function spTransaction(form){
+ const {kind,amount,notes}=Object.fromEntries(form);
+ const value=Number(amount);
+ if(!Object.hasOwn(spEvents,kind)||!Number.isSafeInteger(value)||value<1||kind==='travel'&&activeContract())return null;
+ return {kind,date:localDate(),month:String(state.month),event:spEvents[kind],notes:String(notes??'').trim().slice(0,12000),
+  [kind==='gain'?'paid':'cost']:String(value)};
 }
 function monthlyTransaction(month,entry,forceScale) {
  const scale=Math.max(1,Math.floor(numeric(forceScale)||numeric(entry?.contract.scale)||1));
@@ -139,7 +164,7 @@ function campaignTimePanel() {
  return '<section class="sheet"><div class="section-head"><h2>Campaign month '+state.month+'</h2><div class="actions"><button data-action="advance-month">Advance one month</button>'+
   (entry?'<button data-action="resolve-contract">Resolve contract</button>':'')+'</div></div><p>'+
   (entry?'On contract · '+esc(entry.contract.name)+' · '+Math.max(0,state.month-entry.startMonth)+(term?' of '+term:'')+' months recorded':'Between contracts')+
-  '</p><p>Next ledger entry: '+fmt.format(numeric(row.cost))+' SP upkeep'+(entry?' · '+fmt.format(numeric(row.paid))+' SP contract pay':'')+'.</p></section>';
+  '</p><p>Next ledger entry: '+fmt.format(numeric(row.cost))+' SP upkeep'+(entry?' · '+fmt.format(numeric(row.paid))+' SP contract pay':'')+'.</p>'+spTransactionForm(Boolean(entry))+'</section>';
 }
 function advanceMonth() {
  if(state.ledger.length>=1000){notify('The ledger has reached 1,000 rows.');return;}
@@ -312,6 +337,7 @@ function validated(source) {
    if (!Array.isArray(source[group]) || source[group].length>1000) throw Error('The backup contains an invalid row list.');
    cleaned[group]=source[group].map(row=>{
       const clean=values(row,group);
+      if(group==='ledger'&&Object.hasOwn(spEvents,row.kind))clean.kind=row.kind;
       if(group==='roster'&&typeof row.sheet?.path==='string'&&row.sheet.path.length<=1024&&/\.(ssw|saw)$/i.test(row.sheet.path)){
         clean.sheet={path:row.sheet.path,repoId:Number.isSafeInteger(row.sheet.repoId)?row.sheet.repoId:null};
       }
@@ -671,6 +697,7 @@ $('#panel').addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button) return;
  const {action,group,index}=button.dataset;
+ if(action==='bsp-reference-sheet'){event.preventDefault();BattlefieldSupport.openReferenceSheet();return;}
  const row=state.roster[Number(index)];
  if(action==='add-pilot'){
   if(state.pilots.length>=1000)return;
@@ -850,6 +877,16 @@ function loadOffer(index) {
  BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});
 }
 $('#panel').addEventListener('submit',event=>{
+ if(event.target.id==='spTransactionForm'){
+  event.preventDefault();
+  const status=event.target.querySelector('[role="status"]');
+  if(state.ledger.length>=1000){status.textContent='The ledger has reached 1,000 rows.';return;}
+  const row=spTransaction(new FormData(event.target));
+  if(!row){status.textContent='Choose an available transaction type and enter a whole SP amount greater than zero.';return;}
+  state.ledger.push(row);
+  save();render();$('#spTransactionForm').closest('details').querySelector('summary').focus();notify(row.event+' recorded in the financial ledger.');
+  return;
+ }
  if(event.target.id==='formationForm'){
   event.preventDefault();
   const name=new FormData(event.target).get('name').trim();

@@ -416,11 +416,12 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   });
   preview.opener=null;
  }
+ function openReferenceSheet(){openPrint(referenceSheet());}
  function openPrintCards(cards){
   if(cards.length)openPrint(printable(cards));
  }
  function printAction(action){
-  if(action==='reference-sheet'){openPrint(referenceSheet());return;}
+  if(action==='reference-sheet'){openReferenceSheet();return;}
   if(action==='card'){if(openCard)openPrintCards([{card:openCard,entry:openEntry}]);return;}
   if(action==='loadout'){openPrintCards(withReferences(selected().entries.map(entry=>({card:byId.get(entry.asset),entry}))));return;}
   if(action==='selected'){openPrintCards(withReferences(catalog.filter(card=>printSelection.has(card.id)).map(card=>({card}))));return;}
@@ -549,5 +550,5 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    refresh();show(openCard,openEntry);
   });
  }
- return {fresh,restore,render,listen,beginOffer,bindContract,campaignMonth,participation};
+ return {fresh,restore,render,listen,beginOffer,bindContract,campaignMonth,participation,openReferenceSheet};
 })();
