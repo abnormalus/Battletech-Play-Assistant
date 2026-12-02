@@ -209,6 +209,32 @@ const catalog=[...targetBuildings,{"name":"Elemental","kind":"Battle Armor","mp"
   "Ordnance Transport":[1095,811,221,194],
   "Savior Repair Vehicle":[1316,811,217,194]
  };
+ const supportIcons={
+  "asset-foot":[18,11,249,209],
+  "asset-jump":[272,11,243,209],
+  "asset-mechanized-motorized":[520,11,246,209],
+  "asset-inner-sphere":[771,11,247,209],
+  "asset-elemental":[1023,11,244,209],
+  "asset-elemental-iii":[1272,11,241,209],
+  "strike-light-air-strike":[520,225,246,193],
+  "strike-heavy-air-strike":[771,225,247,193],
+  "strike-light-bombing":[1023,225,244,193],
+  "strike-heavy-bombing":[1272,225,241,193],
+  "strike-strafing":[18,423,249,193],
+  "strike-light-air-cover":[272,423,243,193],
+  "strike-heavy-air-cover":[520,423,246,193],
+  "strike-thumper":[771,423,247,193],
+  "strike-sniper":[1023,423,244,193],
+  "strike-long-tom":[1272,423,241,193],
+  "strike-light-minefield":[18,621,249,180],
+  "strike-medium-minefield":[272,621,243,180],
+  "strike-heavy-minefield":[520,621,246,180],
+  "Coolant Truck":[771,621,247,180],
+  "MASH Truck":[1023,621,244,180],
+  "Ordnance Transport":[1272,621,241,180],
+  "Mobile HQ":[18,807,249,203],
+  "Savior Repair Vehicle":[272,807,243,203]
+ };
  const emplacementIcons={
   'asset-light-emplacement':[83,73,416,312],
   'asset-medium-emplacement':[1027,73,424,312],
@@ -216,12 +242,13 @@ const catalog=[...targetBuildings,{"name":"Elemental","kind":"Battle Armor","mp"
  };
  function art(card){
   const platform=card.name.match(/^Warrior – H-[78]/)?.[0]||card.name.split(' – ')[0];
+  const support=supportIcons[card.id]||supportIcons[platform];
   const vehicle=vehicleIcons[platform];
   const turret=emplacementIcons[card.id]||(card.id.startsWith('asset-quad-medium-laser-turret')?[1026,526,426,311]:null);
-  const bounds=vehicle||turret;
+  const bounds=support||vehicle||turret;
   if(!bounds)return '';
   const [x,y,width,height]=bounds;
-  const file=vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons.webp';
+  const file=support?'bsp-support-icons.webp':vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons.webp';
   const url=new URL(file,document.baseURI).href;
   return '<span class="bsp-thumb bsp-art" aria-hidden="true"><img alt="" src="'+esc(url)+'" style="width:'+
    (1536/width*100)+'%;height:'+(1024/height*100)+'%;left:'+(-x/width*100)+'%;top:'+(-y/height*100)+'%"></span>';
