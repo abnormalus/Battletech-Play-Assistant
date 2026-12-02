@@ -109,3 +109,9 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 .bsp-detail.homebrew{position:relative}
 .bsp-detail .bsp-homebrew{position:absolute;right:.7rem;top:.7rem;transform:rotate(23deg);color:#ff98a4;font-size:.69rem;font-weight:700;letter-spacing:.025em}
 .bsp-detail.homebrew .bsp-category{margin-right:4rem}
+
+.bsp-check-table{width:100%;border-collapse:collapse;text-align:left;margin-top:1rem}
+.bsp-check-table th,.bsp-check-table td{padding:.35rem .5rem;border-bottom:1px solid #68424c}
+.bsp-check-table th{color:#ff929d}
+.bsp-print-option{display:inline-flex;align-items:center;gap:.4rem}
+.bsp-print-option input{width:auto;margin:0}
