@@ -221,5 +221,30 @@ const BattleTechSheetData=(()=>{
       return {...track,rounds:Math.floor(track.shots/perRound),remaining:track.shots%perRound};
     });
   }
-  return {decode,isAmmo,ammoTracks};
+  const weaponIndex=new Map();
+  const weaponKey=name=>name.toLowerCase().replace(/^(?:\s*\((?:IS|CL|R)\)\s*)+/i,'').replace(/[^a-z0-9]/g,'');
+  for(const row of ClassicWeaponCatalog){
+    for(const name of row[0]){
+      const key=weaponKey(name);
+      if(!key)continue;
+      if(!weaponIndex.has(key))weaponIndex.set(key,new Set());
+      weaponIndex.get(key).add(row);
+    }
+  }
+  function weaponStats(name,techBase){
+    const candidates=[...(weaponIndex.get(weaponKey(name))||[])];
+    const explicit=name.match(/\((IS|CL)\)/i)?.[1].toUpperCase();
+    const tech=explicit||(/clan/i.test(techBase)?'CL':/inner sphere/i.test(techBase)?'IS':'');
+    const named=candidates.filter(row=>row[0][0].toLowerCase()===name.trim().toLowerCase());
+    const eligible=named.length?named:candidates.filter(row=>!row[1]||!tech||row[1]===tech);
+    const exactTech=eligible.filter(row=>row[1]&&row[1]===tech);
+    const matches=exactTech.length?exactTech:eligible;
+    const item=matches[0];
+    if(!item||matches.some(row=>JSON.stringify(row.slice(2))!==JSON.stringify(item.slice(2))))return undefined;
+    const [, ,heat,shortDamage,mediumDamage,longDamage,min,short,medium,long,cluster,,,kind]=item;
+    const damage=shortDamage===mediumDamage&&shortDamage===longDamage?String(shortDamage):[shortDamage,mediumDamage,longDamage].join('/');
+    const missile=cluster&&/^(LRM|SRM|MRM|ATM|MML|LRT|SRT|ROCKET_LAUNCHER)$/.test(kind);
+    return {heat,damage:missile?damage+'/Msl':damage,min,short,medium,long};
+  }
+  return {decode,isAmmo,ammoTracks,weaponStats};
 })();

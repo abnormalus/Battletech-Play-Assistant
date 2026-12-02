@@ -275,6 +275,7 @@ const ClassicRecordPDF=(()=>{
         ...tracks.slice(0,maxRows-keep-1).map(track=>({track})));
       display.push({note:'+'+(inventory.length-display.length)+' additional inventory entries'});
     }
+    if(data.vehicle&&items.some(item=>BattleTechSheetData.weaponStats(item.name,details.tech)))put(139,layout.rowsY-15,'Ht',10,5.5);
     const spacing=Math.min(10.8,available/Math.max(1,display.length-1));
     const size=spacing>=9?6:5.2;
     display.forEach(({item,track,note},index)=>{
@@ -283,7 +284,16 @@ const ClassicRecordPDF=(()=>{
       if(item){
         put(45,y,item.quantity,12,size);
         put(59,y,item.name,58,size);
-        put(120,y,item.placement,27,size);
+        put(120,y,item.placement,17,size);
+        const stats=BattleTechSheetData.weaponStats(item.name,details.tech);
+        if(stats){
+          put(139,y,stats.heat,10,size);
+          put(151,y,stats.damage,26,size);
+          put(181,y,stats.min||'-',10,size);
+          put(195,y,stats.short,12,size);
+          put(211,y,stats.medium,12,size);
+          put(227,y,stats.long,12,size);
+        }
       }else if(track){
         const remainder=track.remaining?' + '+track.remaining+' spare':'';
         const unknown=track.unknown?' + ?':'';
