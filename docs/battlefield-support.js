@@ -236,15 +236,16 @@ const catalog=[...targetBuildings,{"name":"Elemental","kind":"Battle Armor","mp"
   "Savior Repair Vehicle":[272,807,243,203]
  };
  const emplacementIcons={
-  'asset-light-emplacement':[83,73,416,312],
-  'asset-medium-emplacement':[1027,73,424,312],
-  'asset-heavy-emplacement':[552,73,424,312]
+  'asset-mg-nest':[39,23,281,240],
+  'asset-light-emplacement':[334,23,282,240],
+  'asset-medium-emplacement':[629,23,282,240],
+  'asset-heavy-emplacement':[924,23,281,240]
  };
  function art(card){
   const platform=card.name.match(/^Warrior – H-[78]/)?.[0]||card.name.split(' – ')[0];
   const support=supportIcons[card.id]||supportIcons[platform];
   const vehicle=vehicleIcons[platform];
-  const turret=emplacementIcons[card.id]||(card.id.startsWith('asset-quad-medium-laser-turret')?[1026,526,426,311]:null);
+  const turret=emplacementIcons[card.id]||(card.id.startsWith('asset-quad-medium-laser-turret')?[1217,23,283,240]:null);
   const bounds=support||vehicle||turret;
   if(!bounds)return '';
   const [x,y,width,height]=bounds;
