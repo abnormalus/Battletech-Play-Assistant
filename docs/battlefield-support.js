@@ -347,6 +347,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   return '<label class="bsp-print-option"><input id="bsp-include-references" type="checkbox"'+(includeReferences?' checked':'')+'> Include references</label>'+'<button type="button" data-bsp-print="role"'+(role?'':' disabled')+'>Select role</button>'+
    '<button type="button" data-bsp-print="category"'+(kind?'':' disabled')+'>Select category</button>'+
    '<button type="button" data-bsp-print="filtered">Select filtered</button><button type="button" data-bsp-print="all">Select all</button>'+
+   '<button type="button" data-bsp-print="reference-sheet">Print reference sheet</button>'+
    '<button type="button" data-bsp-print="clear"'+(printSelection.size?'':' disabled')+'>Clear selection</button>'+
    '<button type="button" class="primary" data-bsp-print="selected"'+(count?'':' disabled')+'>Print selected ('+count+')</button>';
  }
@@ -359,6 +360,11 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    facts(card,entry)+(card.specials&&card.specials!=='—'?'<p><strong>Specials</strong> '+esc(card.specials)+'</p>':'')+
    (card.notes?'<p>'+esc(card.notes)+'</p>':'')+'</article>';
  }
+ const printColorOptions=(mode)=>'<label>Print color <select id="print-color">'+
+  [['auto','Auto'],['bw','Black and white'],['color','Color']].map(([value,label])=>
+   '<option value="'+value+'"'+(mode===value?' selected':'')+'>'+label+'</option>').join('')+'</select></label> ';
+ const monochromeCSS=(rules)=>rules.replaceAll('MODE','body[data-print-color="bw"]')+
+  '@media print and (color:0), print and (monochrome){'+rules.replaceAll('MODE','body[data-print-color="auto"]')+'}';
  function printable(cards){
   const pages=[];
   for(let i=0;i<cards.length;i+=9)pages.push('<section class="page">'+cards.slice(i,i+9).map(printCard).join('')+'</section>');
@@ -376,27 +382,48 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    '.bsp-abilities{margin:1.8mm 0 0;font-size:7pt;line-height:1.13}.bsp-abilities div+div{margin-top:1mm}.bsp-abilities dt{color:#ff929d;font-weight:bold}.bsp-abilities dd{margin:.3mm 0 0}'+
    '.bsp-check-table{border-collapse:collapse;width:100%;margin-top:2mm;font-size:7pt;line-height:1.15;text-align:left}.bsp-check-table th,.bsp-check-table td{padding:.55mm 1mm;border-bottom:.2mm solid #68424c}.bsp-check-table th{color:#ff929d}'+
    'body:not(.landscape) .card.homebrew .bsp-facts{grid-template-columns:repeat(4,minmax(0,1fr));gap:.65mm}body:not(.landscape) .card.homebrew .bsp-facts dd{font-size:7pt}.landscape .page{grid-template-columns:repeat(3,88mm);grid-auto-rows:63mm;width:266mm}.landscape .card{width:88mm;height:63mm}.landscape .card header{min-height:10mm;padding-bottom:1mm}.landscape .card .bsp-thumb{flex-basis:9mm;height:9mm}.landscape .card p{margin-top:1.15mm}.landscape .bsp-facts{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:1.25mm;gap:.65mm}.landscape .bsp-facts div{padding:.5mm}.landscape .bsp-facts dt{font-size:5.7pt}.landscape .bsp-facts dd{font-size:7pt;margin-top:.3mm}.landscape .bsp-abilities{columns:2;column-gap:2mm;font-size:6.75pt;line-height:1.1}.landscape .bsp-abilities div{break-inside:avoid;margin:0 0 .8mm}.landscape .bsp-check-table th,.landscape .bsp-check-table td{padding-block:.35mm}'+
+   monochromeCSS('MODE .card,MODE .card header,MODE .card .bsp-thumb,MODE .card .bsp-facts div{background:white;color:black;border-color:black}MODE .card :is(dt,th,.bsp-homebrew){color:black}MODE .card .bsp-check-table :is(th,td){border-color:#999}MODE .card img{filter:grayscale(1)}')+
    '@media print{.landscape .page{page:landscape-sheet}body{background:white}.instructions{display:none}.page{margin:0;break-inside:avoid}.page:not(:last-child){break-after:page}}'+
    '@media screen and (max-width:1050px){.landscape .page{grid-template-columns:repeat(auto-fit,88mm);width:min(266mm,100%);justify-content:center;row-gap:1mm}}@media screen and (max-width:730px){.page{grid-template-columns:repeat(auto-fit,63mm);width:min(191mm,100%);justify-content:center;row-gap:1mm}.instructions{margin:.7rem}}'+
-   '</style><body class="landscape"><header class="instructions"><h1>Battlefield Support cards</h1><p>Print at 100% or Actual Size. Turn off headers and footers. Enable background graphics for dark cards.</p><label>Card orientation <select id="card-orientation"><option value="landscape">Landscape (88 × 63 mm)</option><option value="portrait">Portrait (63 × 88 mm)</option></select></label> <button id="print-cards">Print cards</button></header>'+pages.join('')+'</body></html>';
+   '</style><body class="landscape" data-print-color="auto"><header class="instructions"><h1>Battlefield Support cards</h1><p>Print at 100% or Actual Size. Turn off headers and footers. Enable background graphics for dark cards.</p><label>Card orientation <select id="card-orientation"><option value="landscape">Landscape (88 × 63 mm)</option><option value="portrait">Portrait (63 × 88 mm)</option></select></label> '+printColorOptions('auto')+'<button id="print-cards">Print cards</button></header>'+pages.join('')+'</body></html>';
  }
- function openPrint(cards){
-  if(!cards.length)return;
+ function referenceSheet(){
+  const sections=referenceCards.map(card=>'<section><h2>'+esc(card.name)+'</h2>'+facts(card)+
+   (card.notes?'<p class="notes">'+esc(card.notes)+'</p>':'')+'</section>').join('');
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><title>Battlefield Support reference sheet</title><style>'+
+   '@page{size:portrait;margin:10mm}*{box-sizing:border-box}body{margin:0;color:#20181c;font:9pt/1.22 Arial,sans-serif}'+
+   'main,.print-action{max-width:190mm;margin:0 auto}h1{font-size:17pt;margin:0 0 3mm;color:#862735}'+
+   '.references{columns:2;column-gap:6mm}section{break-inside:avoid;margin:0 0 2.6mm}h2{margin:0 0 1mm;padding-bottom:.5mm;border-bottom:1px solid #a85a65;color:#862735;font-size:11pt}'+
+   'dl{margin:0}dl div+div{margin-top:1.2mm}dt{display:inline;font-weight:bold}dt::after{content:"  " ;white-space:pre}dd{display:inline;margin:0}p.notes{margin:1.1mm 0 0;font-size:8pt}'+
+   'table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:.4mm 1mm;border-bottom:1px solid #ddd}.print-action{padding:3mm 0}'+
+   monochromeCSS('MODE{color:black;background:white}MODE :is(h1,h2){color:black;border-color:black}MODE :is(th,td){border-color:#999}')+
+   '@media print{.print-action{display:none}}@media screen{main{padding:3mm}}@media screen and (max-width:680px){.references{columns:1}}'+
+   '</style><body data-print-color="bw"><div class="print-action">'+printColorOptions('bw')+'<button id="print-cards">Print reference sheet</button></div>'+
+   '<main><h1>Battlefield Support reference</h1><div class="references">'+sections+'</div></main></body></html>';
+ }
+ function openPrint(markup){
   const preview=window.open('','_blank');
   if(!preview){notify('Allow pop-ups for the Play Assistant to open the card print preview.');return;}
   preview.document.open();
-  preview.document.write(printable(cards));
+  preview.document.write(markup);
   preview.document.close();
   preview.document.querySelector('#print-cards').addEventListener('click',()=>preview.print());
-  preview.document.querySelector('#card-orientation').addEventListener('change',event=>{
+  preview.document.querySelector('#card-orientation')?.addEventListener('change',event=>{
    preview.document.body.classList.toggle('landscape',event.target.value==='landscape');
+  });
+  preview.document.querySelector('#print-color')?.addEventListener('change',event=>{
+   preview.document.body.dataset.printColor=event.target.value;
   });
   preview.opener=null;
  }
+ function openPrintCards(cards){
+  if(cards.length)openPrint(printable(cards));
+ }
  function printAction(action){
-  if(action==='card'){if(openCard)openPrint([{card:openCard,entry:openEntry}]);return;}
-  if(action==='loadout'){openPrint(withReferences(selected().entries.map(entry=>({card:byId.get(entry.asset),entry}))));return;}
-  if(action==='selected'){openPrint(withReferences(catalog.filter(card=>printSelection.has(card.id)).map(card=>({card}))));return;}
+  if(action==='reference-sheet'){openPrint(referenceSheet());return;}
+  if(action==='card'){if(openCard)openPrintCards([{card:openCard,entry:openEntry}]);return;}
+  if(action==='loadout'){openPrintCards(withReferences(selected().entries.map(entry=>({card:byId.get(entry.asset),entry}))));return;}
+  if(action==='selected'){openPrintCards(withReferences(catalog.filter(card=>printSelection.has(card.id)).map(card=>({card}))));return;}
   if(action==='clear')printSelection.clear();
   else if(action==='toggle'&&openCard){
    if(printSelection.has(openCard.id))printSelection.delete(openCard.id);
