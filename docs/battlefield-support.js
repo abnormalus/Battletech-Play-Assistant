@@ -1,0 +1,301 @@
+const BattlefieldSupport=(()=>{
+const catalog=[{"name":"Elemental","kind":"Battle Armor","pv":"17/20","mp":"3j","tmm":"2","range":"1/2/3","skill":"5/4","dv":"6×2","dc":"9","th":"5","specials":"Mechanized, Nimble, Spotter, Swarm","costs":[17,20],"id":"asset-elemental"},{"name":"Elemental III","kind":"Battle Armor","pv":"20/23","mp":"3j","tmm":"3","range":"3/6/9","skill":"5/4","dv":"3×2","dc":"9","th":"5","specials":"Mechanized, Nimble, Spotter, Swarm","costs":[23,27],"id":"asset-elemental-iii"},{"name":"Inner Sphere","kind":"Battle Armor","pv":"13/15","mp":"3j","tmm":"2","range":"1/2/3","skill":"6/5","dv":"5×2","dc":"8","th":"5","specials":"Mechanized, Nimble, Spotter, Swarm","id":"asset-inner-sphere"},{"name":"Foot","kind":"Infantry","pv":"7/8","mp":"1f","tmm":"0","range":"1/2/3","skill":"6/5","dv":"5×2","dc":"8","th":"1","specials":"Nimble, Spotter, Swarm","id":"asset-foot"},{"name":"Jump","kind":"Infantry","pv":"12/14","mp":"3j","tmm":"2","range":"1/2/3","skill":"6/5","dv":"5×2","dc":"8","th":"1","specials":"Nimble, Spotter, Swarm","id":"asset-jump"},{"name":"Mechanized/Motorized","kind":"Infantry","pv":"12/14","mp":"4t","tmm":"1","range":"1/2/3","skill":"6/5","dv":"5×2","dc":"8","th":"1","specials":"Nimble, Spotter, Swarm","id":"asset-mechanized-motorized"},{"name":"MG Nest","kind":"Emplacement","pv":"8/9","mp":"0","tmm":"0","range":"2/4/6","skill":"5/4","dv":"4","dc":"9","th":"5","specials":"Immobile, No Turret, Spotter, AI","id":"asset-mg-nest"},{"name":"Light Emplacement","kind":"Emplacement","pv":"13/15","mp":"0","tmm":"0","range":"7/14/21","skill":"5/4","dv":"10","dc":"10","th":"8","specials":"Immobile, No Turret, Spotter","id":"asset-light-emplacement"},{"name":"Medium Emplacement","kind":"Emplacement","pv":"13/15","mp":"0","tmm":"0","range":"5/10/15","skill":"5/4","dv":"12","dc":"10","th":"8","specials":"Immobile, No Turret, Spotter","id":"asset-medium-emplacement"},{"name":"Heavy Emplacement","kind":"Emplacement","pv":"13/15","mp":"0","tmm":"0","range":"3/6/9","skill":"5/4","dv":"15","dc":"10","th":"8","specials":"Immobile, No Turret, Spotter","id":"asset-heavy-emplacement"},{"name":"Behemoth","kind":"Tracked","pv":"32/37","mp":"2","tmm":"0","range":"5/10/15","skill":"6/5","dv":"10×3","dc":"10","th":"8","specials":"CS, IF3","id":"asset-behemoth"},{"name":"Behemoth – Davion","kind":"Tracked","pv":"34/39","mp":"2","tmm":"0","range":"7/14/21","skill":"6/5","dv":"15×2","dc":"10","th":"8","specials":"—","id":"asset-behemoth-davion"},{"name":"Behemoth – Kurita","kind":"Tracked","pv":"33/38","mp":"2","tmm":"0","range":"6/12/18","skill":"6/5","dv":"10×3","dc":"10","th":"8","specials":"IF1","id":"asset-behemoth-kurita"},{"name":"Behemoth – Kurita Upgrade","kind":"Tracked","pv":"40/46","mp":"2","tmm":"0","range":"6/12/18","skill":"6/5","dv":"10×4","dc":"10","th":"8","specials":"CS","id":"asset-behemoth-kurita-upgrade"},{"name":"Demolisher","kind":"Tracked","pv":"33/38","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"20×2","dc":"9","th":"8","specials":"—","id":"asset-demolisher"},{"name":"Demolisher – Cell","kind":"Tracked","pv":"46/53","mp":"4","tmm":"1","range":"3/6/9","skill":"6/5","dv":"20×3","dc":"10","th":"8","specials":"—","id":"asset-demolisher-cell"},{"name":"Demolisher – Clan","kind":"Tracked","pv":"37/43","mp":"3","tmm":"1","range":"4/8/12","skill":"6/5","dv":"9×4","dc":"10","th":"8","specials":"CS","costs":[42,48],"sp":1600,"id":"asset-demolisher-clan"},{"name":"Demolisher – Gauss","kind":"Tracked","pv":"36/42","mp":"3","tmm":"1","range":"7/14/21","skill":"6/5","dv":"15×2","dc":"9","th":"8","specials":"—","id":"asset-demolisher-gauss"},{"name":"Eurus – Prime","kind":"Tracked","pv":"38/44","mp":"5","tmm":"2","range":"7/14/21","skill":"6/5","dv":"12×2","dc":"11","th":"5","specials":"AMS","costs":[55,50],"sp":1200,"id":"asset-eurus-prime"},{"name":"Eurus – A","kind":"Tracked","pv":"42/49","mp":"6","tmm":"2","range":"4/8/12","skill":"5/4","dv":"20×2","dc":"11","th":"5","specials":"TC","costs":[49,57],"sp":1200,"id":"asset-eurus-a"},{"name":"Manticore","kind":"Tracked","pv":"21/24","mp":"4","tmm":"1","range":"6/12/18","skill":"6/5","dv":"11","dc":"10","th":"5","specials":"IF1","id":"asset-manticore"},{"name":"Manticore – C3S","kind":"Tracked","pv":"28/32","mp":"4","tmm":"1","range":"6/12/18","skill":"6/5","dv":"10×2","dc":"10","th":"5","specials":"IF1","id":"asset-manticore-c3s"},{"name":"Manticore – HPPC","kind":"Tracked","pv":"28/32","mp":"4","tmm":"1","range":"6/12/18","skill":"5/4","dv":"15","dc":"10","th":"5","specials":"AMS, IF1, TC","id":"asset-manticore-hppc"},{"name":"Manticore – XL","kind":"Tracked","pv":"26/30","mp":"4","tmm":"1","range":"7/14/21","skill":"5/4","dv":"11","dc":"10","th":"5","specials":"IF1, TC","id":"asset-manticore-xl"},{"name":"Ontos","kind":"Tracked","pv":"32/37","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"9×4","dc":"9","th":"8","specials":"IF1","id":"asset-ontos"},{"name":"Ontos – 3053","kind":"Tracked","pv":"39/45","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"9×5","dc":"10","th":"8","specials":"IF2","id":"asset-ontos-3053"},{"name":"Ontos – Chemical Laser","kind":"Tracked","pv":"58/67","mp":"3","tmm":"1","range":"5/10/15","skill":"6/5","dv":"8×8","dc":"10","th":"8","specials":"IF1","id":"asset-ontos-chemical-laser"},{"name":"Ontos – Light Gauss","kind":"Tracked","pv":"35/41","mp":"3","tmm":"1","range":"8/16/24","skill":"6/5","dv":"8×3","dc":"10","th":"8","specials":"—","id":"asset-ontos-light-gauss"},{"name":"Patton","kind":"Tracked","pv":"20/23","mp":"4","tmm":"1","range":"5/10/15","skill":"6/5","dv":"10","dc":"11","th":"5","specials":"—","id":"asset-patton"},{"name":"Patton – Taurian","kind":"Tracked","pv":"24/28","mp":"5","tmm":"2","range":"6/12/18","skill":"6/5","dv":"11","dc":"11","th":"5","specials":"—","id":"asset-patton-taurian"},{"name":"Patton – Ultra","kind":"Tracked","pv":"29/34","mp":"4","tmm":"1","range":"6/12/18","skill":"6/5","dv":"10×2","dc":"11","th":"5","specials":"—","id":"asset-patton-ultra"},{"name":"Patton – XL","kind":"Tracked","pv":"34/39","mp":"4","tmm":"1","range":"6/12/18","skill":"5/4","dv":"10×2","dc":"11","th":"5","specials":"TC","id":"asset-patton-xl"},{"name":"Schrek – AC","kind":"Tracked","pv":"23/27","mp":"3","tmm":"1","range":"6/12/18","skill":"6/5","dv":"5×3","dc":"9","th":"8","specials":"—","id":"asset-schrek-ac"},{"name":"Schrek – Gauss","kind":"Tracked","pv":"43/50","mp":"3","tmm":"2","range":"8/16/24","skill":"6/5","dv":"8×3","dc":"9","th":"8","specials":"ECM6","id":"asset-schrek-gauss"},{"name":"Schrek – PPC","kind":"Tracked","pv":"31/36","mp":"3","tmm":"1","range":"6/12/18","skill":"6/5","dv":"10×3","dc":"8","th":"8","specials":"—","id":"asset-schrek-ppc"},{"name":"Schrek – PPC XL","kind":"Tracked","pv":"34/39","mp":"4","tmm":"1","range":"6/12/18","skill":"6/5","dv":"10×3","dc":"9","th":"8","specials":"—","id":"asset-schrek-ppc-xl"},{"name":"Sturmfeur","kind":"Tracked","pv":"37/43","mp":"3","tmm":"1","range":"7/14/21","skill":"6/5","dv":"8×3","dc":"12","th":"8","specials":"IF5","id":"asset-sturmfeur"},{"name":"Sturmfeur – Assault","kind":"Tracked","pv":"40/46","mp":"3","tmm":"1","range":"6/12/18","skill":"6/5","dv":"22","dc":"12","th":"8","specials":"ECM6, IF5","id":"asset-sturmfeur-assault"},{"name":"Sturmfeur – Cell","kind":"Tracked","pv":"40/46","mp":"4","tmm":"1","range":"7/14/21","skill":"6/5","dv":"9×3","dc":"12","th":"8","specials":"IF6","id":"asset-sturmfeur-cell"},{"name":"Sturmfeur – SRM","kind":"Tracked","pv":"35/41","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"8×4","dc":"12","th":"8","specials":"CS, IF2","id":"asset-sturmfeur-srm"},{"name":"Von Luckner – K65N","kind":"Tracked","pv":"31/36","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"30","dc":"10","th":"8","specials":"CS, IF1","id":"asset-von-luckner-k65n"},{"name":"Von Luckner – K70","kind":"Tracked","pv":"30/35","mp":"3","tmm":"1","range":"6/12/18","skill":"6/5","dv":"11×2","dc":"10","th":"8","specials":"IF1","id":"asset-von-luckner-k70"},{"name":"Von Luckner – K75N","kind":"Tracked","pv":"35/41","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"20×2","dc":"10","th":"8","specials":"—","id":"asset-von-luckner-k75n"},{"name":"Von Luckner – K85N","kind":"Tracked","pv":"37/43","mp":"3","tmm":"1","range":"4/8/12","skill":"6/5","dv":"8×4","dc":"12","th":"8","specials":"CS","id":"asset-von-luckner-k85n"},{"name":"Bulldog","kind":"Tracked","pv":"16/19","mp":"4","tmm":"1","range":"5/10/15","skill":"6/5","dv":"9","dc":"8","th":"5","specials":"—","id":"asset-bulldog"},{"name":"Bulldog – Chemical","kind":"Tracked","pv":"21/24","mp":"5","tmm":"2","range":"5/10/15","skill":"6/5","dv":"9","dc":"10","th":"5","specials":"—","id":"asset-bulldog-chemical"},{"name":"Bulldog – ERLL","kind":"Tracked","pv":"20/23","mp":"4","tmm":"1","range":"7/14/21","skill":"6/5","dv":"9","dc":"10","th":"5","specials":"—","id":"asset-bulldog-erll"},{"name":"Bulldog – Plasma","kind":"Tracked","pv":"18/21","mp":"4","tmm":"1","range":"5/10/15","skill":"6/5","dv":"11","dc":"10","th":"5","specials":"AI","id":"asset-bulldog-plasma"},{"name":"Enyo","kind":"Tracked","pv":"42/49","mp":"6","tmm":"2","range":"4/8/12","skill":"6/5","dv":"9×5","dc":"9","th":"5","specials":"CS","costs":[49,57],"sp":1100,"id":"asset-enyo"},{"name":"Enyo – ER Pulse","kind":"Tracked","pv":"34/39","mp":"5","tmm":"2","range":"4/8/12","skill":"6/5","dv":"7×4","dc":"10","th":"5","specials":"CS","costs":[39,45],"sp":1100,"id":"asset-enyo-er-pulse"},{"name":"Galleon – GAL-100","kind":"Tracked","pv":"13/15","mp":"6","tmm":"2","range":"3/6/9","skill":"6/5","dv":"5","dc":"7","th":"5","specials":"—","id":"asset-galleon-gal-100"},{"name":"Vedette","kind":"Tracked","pv":"16/19","mp":"5","tmm":"2","range":"6/12/18","skill":"6/5","dv":"5","dc":"8","th":"5","specials":"—","id":"asset-vedette"},{"name":"Vedette – Armor","kind":"Tracked","pv":"22/26","mp":"5","tmm":"2","range":"6/12/18","skill":"6/5","dv":"11","dc":"9","th":"5","specials":"—","id":"asset-vedette-armor"},{"name":"Vedette – Cell","kind":"Tracked","pv":"20/23","mp":"5","tmm":"2","range":"6/12/18","skill":"6/5","dv":"10","dc":"8","th":"5","specials":"AMS","id":"asset-vedette-cell"},{"name":"Vedette – Ultra","kind":"Tracked","pv":"18/21","mp":"5","tmm":"2","range":"6/12/18","skill":"6/5","dv":"8","dc":"8","th":"5","specials":"—","id":"asset-vedette-ultra"},{"name":"LRM Carrier","kind":"Missile & artillery carrier","pv":"28/32","mp":"3","tmm":"1","range":"7/14/21","skill":"6/5","dv":"9×3","dc":"7","th":"5","specials":"IF7, NT","id":"asset-lrm-carrier"},{"name":"LRM Carrier – 3055","kind":"Missile & artillery carrier","pv":"27/32","mp":"2","tmm":"0","range":"7/14/21","skill":"6/5","dv":"10×3","dc":"7","th":"5","specials":"IF9, NT","id":"asset-lrm-carrier-3055"},{"name":"LRM Carrier – Clan","kind":"Missile & artillery carrier","pv":"31/36","mp":"4","tmm":"1","range":"7/14/21","skill":"6/5","dv":"9×3","dc":"8","th":"5","specials":"IF7, NT","costs":[36,41],"sp":1200,"id":"asset-lrm-carrier-clan"},{"name":"Arrow IV Carrier","kind":"Missile & artillery carrier","pv":"58/—","mp":"3","tmm":"1","range":"—","skill":"6/—","dv":"—","dc":"7","th":"5","specials":"Arrow2","id":"asset-arrow-iv-carrier"},{"name":"Mobile Long Tom","kind":"Missile & artillery carrier","pv":"66/—","mp":"2","tmm":"0","range":"—","skill":"8/—","dv":"—","dc":"7","th":"5","specials":"Artillery LT, NT","id":"asset-mobile-long-tom"},{"name":"Mobile Long Tom – 25F","kind":"Missile & artillery carrier","pv":"70/—","mp":"3","tmm":"1","range":"—","skill":"8/—","dv":"—","dc":"7","th":"5","specials":"Artillery LT, NT","id":"asset-mobile-long-tom-25f"},{"name":"Pike","kind":"Missile & artillery carrier","pv":"17/20","mp":"3","tmm":"1","range":"8/16/24","skill":"6/5","dv":"6","dc":"9","th":"5","specials":"—","id":"asset-pike"},{"name":"Pike – Clan","kind":"Missile & artillery carrier","pv":"27/31","mp":"3","tmm":"1","range":"9/18/27","skill":"6/5","dv":"5×3","dc":"10","th":"5","specials":"—","id":"asset-pike-clan"},{"name":"Pike – LB-X","kind":"Missile & artillery carrier","pv":"25/29","mp":"3","tmm":"1","range":"7/14/21","skill":"6/5","dv":"5×3","dc":"10","th":"5","specials":"—","id":"asset-pike-lb-x"},{"name":"Pike – Missile","kind":"Missile & artillery carrier","pv":"32/37","mp":"3","tmm":"1","range":"7/14/21","skill":"6/5","dv":"5×5","dc":"9","th":"5","specials":"IF5","id":"asset-pike-missile"},{"name":"SRM Carrier","kind":"Missile & artillery carrier","pv":"31/36","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"10×5","dc":"7","th":"5","specials":"CS, NT","id":"asset-srm-carrier"},{"name":"SRM Carrier – 3054","kind":"Missile & artillery carrier","pv":"31/36","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"10×5","dc":"7","th":"5","specials":"CS, NT","id":"asset-srm-carrier-3054"},{"name":"SRM Carrier – C3","kind":"Missile & artillery carrier","pv":"37/43","mp":"3","tmm":"1","range":"3/6/9","skill":"6/5","dv":"10×5","dc":"7","th":"5","specials":"CS, ECM6, NT","id":"asset-srm-carrier-c3"},{"name":"SRM Carrier – Clan","kind":"Missile & artillery carrier","pv":"34/39","mp":"4","tmm":"1","range":"3/6/9","skill":"6/5","dv":"10×5","dc":"8","th":"5","specials":"CS, NT","costs":[40,46],"sp":1200,"id":"asset-srm-carrier-clan"},{"name":"Condor","kind":"Hover","pv":"20/23","mp":"8","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5×3","dc":"7","th":"5","specials":"—","id":"asset-condor"},{"name":"Condor – Laser","kind":"Hover","pv":"24/28","mp":"8","tmm":"3","range":"4/8/12","skill":"6/5","dv":"7×3","dc":"7","th":"5","specials":"—","id":"asset-condor-laser"},{"name":"Condor – Ultra","kind":"Hover","pv":"30/35","mp":"9","tmm":"3","range":"5/10/15","skill":"6/5","dv":"10×2","dc":"7","th":"5","specials":"AMS, TAG","id":"asset-condor-ultra"},{"name":"Condor – Upgrade","kind":"Hover","pv":"24/28","mp":"9","tmm":"3","range":"7/14/21","skill":"6/5","dv":"5×3","dc":"7","th":"5","specials":"IF2","id":"asset-condor-upgrade"},{"name":"Drillson","kind":"Hover","pv":"18/21","mp":"9","tmm":"3","range":"5/10/15","skill":"6/5","dv":"9","dc":"7","th":"5","specials":"IF1","id":"asset-drillson"},{"name":"Drillson – Clan","kind":"Hover","pv":"22/26","mp":"9","tmm":"3","range":"5/10/15","skill":"6/5","dv":"8×2","dc":"7","th":"5","specials":"IF1","id":"asset-drillson-clan"},{"name":"Drillson – MML","kind":"Hover","pv":"19/22","mp":"8","tmm":"3","range":"5/10/15","skill":"6/5","dv":"9","dc":"7","th":"5","specials":"CS, IF1","id":"asset-drillson-mml"},{"name":"Drillson – Streak","kind":"Hover","pv":"22/26","mp":"9","tmm":"3","range":"3/6/9","skill":"6/5","dv":"9×2","dc":"7","th":"5","specials":"CS","id":"asset-drillson-streak"},{"name":"Epona – Prime","kind":"Hover","pv":"32/37","mp":"9","tmm":"3","range":"4/8/12","skill":"5/4","dv":"9×4","dc":"7","th":"5","specials":"TC","costs":[37,43],"sp":1000,"id":"asset-epona-prime"},{"name":"Epona – A","kind":"Hover","pv":"40/46","mp":"9","tmm":"3","range":"5/10/15","skill":"6/5","dv":"7×5","dc":"7","th":"5","specials":"IF5, TAG","costs":[46,54],"sp":1000,"id":"asset-epona-a"},{"name":"Hephaestus – Prime","kind":"Hover","pv":"33/38","mp":"8","tmm":"3","range":"4/8/12","skill":"5/4","dv":"7×2","dc":"7","th":"5","specials":"APC2, ECM, PRB, TAG, TC","costs":[39,45],"sp":600,"id":"asset-hephaestus-prime"},{"name":"J. Edgar","kind":"Hover","pv":"17/20","mp":"11","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5×2","dc":"7","th":"5","specials":"—","id":"asset-j-edgar"},{"name":"J. Edgar – Light PPC","kind":"Hover","pv":"19/22","mp":"11","tmm":"3","range":"6/12/18","skill":"5/4","dv":"5","dc":"7","th":"5","specials":"TC","id":"asset-j-edgar-light-ppc"},{"name":"J. Edgar – TAG","kind":"Hover","pv":"23/27","mp":"11","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5×2","dc":"7","th":"5","specials":"PRB, TAG","id":"asset-j-edgar-tag"},{"name":"J. Edgar – X-Pulse","kind":"Hover","pv":"17/20","mp":"11","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5×2","dc":"7","th":"5","specials":"—","id":"asset-j-edgar-x-pulse"},{"name":"Maxim","kind":"Hover","pv":"23/27","mp":"8","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5×4","dc":"7","th":"5","specials":"APC1, IF2","id":"asset-maxim"},{"name":"Pegasus","kind":"Hover","pv":"23/27","mp":"8","tmm":"3","range":"3/6/9","skill":"6/5","dv":"7×3","dc":"7","th":"5","specials":"CS","id":"asset-pegasus"},{"name":"Pegasus – 3058","kind":"Hover","pv":"28/32","mp":"9","tmm":"3","range":"3/6/9","skill":"6/5","dv":"7×3","dc":"6","th":"5","specials":"CS, PRB, TAG","id":"asset-pegasus-3058"},{"name":"Pegasus – C3","kind":"Hover","pv":"27/31","mp":"9","tmm":"3","range":"3/6/9","skill":"6/5","dv":"7×4","dc":"7","th":"5","specials":"CS","id":"asset-pegasus-c3"},{"name":"Pegasus – Upgrade","kind":"Hover","pv":"26/30","mp":"11","tmm":"4","range":"3/6/9","skill":"6/5","dv":"7×3","dc":"7","th":"5","specials":"CS, IF1, PRB","id":"asset-pegasus-upgrade"},{"name":"Savannah Master","kind":"Hover","pv":"13/15","mp":"13","tmm":"4","range":"3/6/9","skill":"6/5","dv":"5","dc":"5","th":"5","specials":"NT","id":"asset-savannah-master"},{"name":"Savannah Master – Interdictor","kind":"Hover","pv":"17/—","mp":"13","tmm":"4","range":"—","skill":"—/—","dv":"—","dc":"5","th":"5","specials":"ECM6","id":"asset-savannah-master-interdictor"},{"name":"Savannah Master – Reflective","kind":"Hover","pv":"14/16","mp":"13","tmm":"4","range":"4/8/12","skill":"6/5","dv":"5","dc":"5","th":"5","specials":"NT, RFA","id":"asset-savannah-master-reflective"},{"name":"Savannah Master – SL","kind":"Hover","pv":"13/15","mp":"13","tmm":"4","range":"1/2/3","skill":"6/5","dv":"6","dc":"5","th":"5","specials":"NT","id":"asset-savannah-master-sl"},{"name":"Hetzer","kind":"Wheeled","pv":"19/22","mp":"4","tmm":"1","range":"3/6/9","skill":"6/5","dv":"20","dc":"8","th":"5","specials":"NT","id":"asset-hetzer"},{"name":"Hetzer – Cell","kind":"Wheeled","pv":"26/30","mp":"5","tmm":"2","range":"3/6/9","skill":"6/5","dv":"30","dc":"8","th":"5","specials":"NT","id":"asset-hetzer-cell"},{"name":"Hetzer – Clan","kind":"Wheeled","pv":"23/27","mp":"4","tmm":"1","range":"8/16/24","skill":"6/5","dv":"6×3","dc":"8","th":"5","specials":"NT","id":"asset-hetzer-clan"},{"name":"Hetzer – SRM","kind":"Wheeled","pv":"29/34","mp":"4","tmm":"1","range":"3/6/9","skill":"6/5","dv":"8×5","dc":"8","th":"5","specials":"CS, NT","id":"asset-hetzer-srm"},{"name":"Skulker","kind":"Wheeled","pv":"14/16","mp":"7","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5","dc":"7","th":"5","specials":"NT","id":"asset-skulker"},{"name":"Skulker – C3M","kind":"Wheeled","pv":"28/32","mp":"7","tmm":"3","range":"—","skill":"6/5","dv":"—","dc":"7","th":"5","specials":"Commander","id":"asset-skulker-c3m"},{"name":"Skulker – Clan","kind":"Wheeled","pv":"18/21","mp":"9","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5","dc":"7","th":"5","specials":"ECM3, PRB, NT","id":"asset-skulker-clan"},{"name":"Skulker – SRM","kind":"Wheeled","pv":"14/16","mp":"7","tmm":"3","range":"3/6/9","skill":"6/5","dv":"5","dc":"7","th":"5","specials":"NT","id":"asset-skulker-srm"},{"name":"Warrior – H-7","kind":"VTOL","pv":"12/14","mp":"9","tmm":"4","range":"8/16/24","skill":"6/5","dv":"2","dc":"5","th":"5","specials":"NT","id":"asset-warrior-h-7"},{"name":"Warrior – H-7C","kind":"VTOL","pv":"15/17","mp":"9","tmm":"4","range":"7/14/21","skill":"6/5","dv":"6","dc":"5","th":"5","specials":"IF1, NT","id":"asset-warrior-h-7c"},{"name":"Warrior – H-7F","kind":"VTOL","pv":"18/21","mp":"10","tmm":"5","range":"5/10/15","skill":"6/5","dv":"3","dc":"5","th":"5","specials":"TAG, NT","id":"asset-warrior-h-7f"},{"name":"Warrior – H-8","kind":"VTOL","pv":"14/16","mp":"10","tmm":"5","range":"7/14/21","skill":"6/5","dv":"3","dc":"6","th":"5","specials":"NT","id":"asset-warrior-h-8"},{"name":"Coolant Truck – 135-K","kind":"Logistics & command","pv":"10/12","mp":"4w","tmm":"1","range":"1/2/3","skill":"6/5","dv":"4","dc":"7","th":"5","specials":"—","id":"asset-coolant-truck-135-k"},{"name":"Coolant Truck – Hover","kind":"Logistics & command","pv":"14/16","mp":"8h","tmm":"3","range":"1/2/3","skill":"6/5","dv":"4","dc":"7","th":"5","specials":"—","id":"asset-coolant-truck-hover"},{"name":"MASH Truck","kind":"Logistics & command","pv":"13/15","mp":"5w","tmm":"2","range":"1/2/3","skill":"6/5","dv":"6","dc":"7","th":"5","specials":"MASH","id":"asset-mash-truck"},{"name":"MASH Truck – AMS","kind":"Logistics & command","pv":"11/13","mp":"5w","tmm":"2","range":"—","skill":"6/5","dv":"—","dc":"7","th":"5","specials":"AMS, MASH","id":"asset-mash-truck-ams"},{"name":"Mobile HQ","kind":"Logistics & command","pv":"29/34","mp":"6w","tmm":"2","range":"3/6/9","skill":"6/5","dv":"5","dc":"7","th":"5","specials":"Commander","id":"asset-mobile-hq"},{"name":"Mobile HQ – Browning","kind":"Logistics & command","pv":"18/21","mp":"7w","tmm":"3","range":"—","skill":"6/5","dv":"—","dc":"7","th":"5","specials":"AMS, ECM6","id":"asset-mobile-hq-browning"},{"name":"Ordnance Transport – J-27","kind":"Logistics & command","pv":"10/12","mp":"5t","tmm":"2","range":"1/2/3","skill":"6/5","dv":"2","dc":"5","th":"5","specials":"—","id":"asset-ordnance-transport-j-27"},{"name":"Ordnance Transport – Armor","kind":"Logistics & command","pv":"10/12","mp":"5t","tmm":"2","range":"1/2/3","skill":"6/5","dv":"2","dc":"5","th":"5","specials":"—","id":"asset-ordnance-transport-armor"},{"name":"Savior Repair Vehicle","kind":"Logistics & command","pv":"13/15","mp":"4w","tmm":"1","range":"1/2/3","skill":"6/5","dv":"3×1","dc":"7","th":"5","specials":"APC2, MFB","id":"asset-savior-repair-vehicle"},{"name":"Demolisher · Heavy Tank Card","kind":"Tracked","costs":[19,27],"mp":"4","tmm":"1","range":"3/6/9","skill":"6/5","dv":"20×2","dc":"8","th":"8","specials":"Firepower +1, Weak","id":"asset-demolisher-heavy-tank-card"},{"name":"Bluff","kind":"Aerospace","costs":[5],"tn":"—","dv":"—","notes":"Decoy support declaration.","uses":1,"strike":true,"bv":100,"id":"strike-bluff"},{"name":"Light Air Strike","kind":"Aerospace","costs":[9],"tn":"5","dv":"5×2","notes":"Direct attack. A miss deals no damage.","uses":1,"strike":true,"bv":180,"id":"strike-light-air-strike"},{"name":"Light Bombing","kind":"Aerospace","costs":[12],"tn":"6","dv":"5×3","notes":"Area effect. A miss scatters.","uses":1,"strike":true,"bv":240,"id":"strike-light-bombing"},{"name":"Heavy Air Strike","kind":"Aerospace","costs":[16],"tn":"6","dv":"5×4","notes":"Direct attack. A miss deals no damage.","uses":1,"strike":true,"bv":320,"id":"strike-heavy-air-strike"},{"name":"Heavy Bombing","kind":"Aerospace","costs":[20],"tn":"7","dv":"5×6","notes":"Area effect. A miss scatters.","uses":1,"strike":true,"bv":400,"id":"strike-heavy-bombing"},{"name":"Strafing","kind":"Aerospace","costs":[22],"tn":"7","dv":"5×3 per target","notes":"Up to five consecutive hexes. Roll for each target.","uses":1,"strike":true,"bv":440,"id":"strike-strafing"},{"name":"Light Air Cover","kind":"Defense","costs":[5],"tn":"4 / 9 / 11","dv":"—","notes":"Interception TN for light attacks, heavy air strike, and heavy bombing or strafing, respectively.","uses":1,"strike":true,"bv":100,"id":"strike-light-air-cover"},{"name":"Heavy Air Cover","kind":"Defense","costs":[8],"tn":"9 / 5 / 6","dv":"—","notes":"Interception TN for light attacks, heavy air strike, and heavy bombing or strafing, respectively.","uses":1,"strike":true,"bv":160,"id":"strike-heavy-air-cover"},{"name":"Thumper","kind":"Artillery","costs":[12],"tn":"8","dv":"15/5","notes":"Damage from center outward. One-turn delay. Misses scatter.","uses":1,"strike":true,"bv":240,"id":"strike-thumper"},{"name":"Sniper","kind":"Artillery","costs":[18],"tn":"8","dv":"20/10","notes":"Damage from center outward. One-turn delay. Misses scatter.","uses":1,"strike":true,"bv":360,"id":"strike-sniper"},{"name":"Long Tom","kind":"Artillery","costs":[28],"tn":"8","dv":"25/15/5","notes":"Damage from center outward. One-turn delay. Misses scatter.","uses":1,"strike":true,"bv":560,"id":"strike-long-tom"},{"name":"Light Minefield","kind":"Minefield","costs":[4],"tn":"9","dv":"5×2","notes":"Spend one grouping on a successful activation.","uses":2,"strike":true,"bv":80,"id":"strike-light-minefield"},{"name":"Medium Minefield","kind":"Minefield","costs":[8],"tn":"8","dv":"5×4","notes":"Spend one grouping on a successful activation.","uses":4,"strike":true,"bv":160,"id":"strike-medium-minefield"},{"name":"Heavy Minefield","kind":"Minefield","costs":[12],"tn":"7","dv":"5×6","notes":"Spend one grouping on a successful activation.","uses":6,"strike":true,"bv":240,"id":"strike-heavy-minefield"}];
+
+ const byId=new Map(catalog.map(card=>[card.id,card]));
+ const types=[...new Set(catalog.map(card=>card.kind))].sort();
+ const glyph={'Battle Armor':'BA','Infantry':'IN','Emplacement':'EM','Tracked':'TR','Missile & artillery carrier':'MC',
+  'Hover':'HV','Wheeled':'WH','VTOL':'VT','Logistics & command':'LC','Aerospace':'AS','Defense':'AD','Artillery':'AR','Minefield':'MF'};
+ const fresh=()=>({name:'',budget:null,entries:[],plan:null});
+ const validNumber=(value,max)=>Number.isSafeInteger(value)&&value>=0&&value<=max;
+ function restore(data,allowPlan=true){
+  const result=fresh();
+  if(!data||typeof data!=='object')return result;
+  result.name=typeof data.name==='string'?data.name.slice(0,100):'';
+  result.budget=validNumber(data.budget,100000)?data.budget:null;
+  const ids=new Set();
+  if(Array.isArray(data.entries))for(const item of data.entries.slice(0,500)){
+   const card=byId.get(item?.asset);
+   if(!card||typeof item.id!=='string'||item.id.length>80||ids.has(item.id)||!validNumber(item.cost,100000))continue;
+   ids.add(item.id);
+   const max=card.uses||1;
+   result.entries.push({id:item.id,asset:card.id,cost:item.cost,grade:item.grade===1?1:0,
+    used:validNumber(item.used,max)?item.used:0,carriedFrom:typeof item.carriedFrom==='string'?item.carriedFrom.slice(0,80):undefined});
+  }
+  if(allowPlan&&data.plan&&typeof data.plan.id==='string'){
+   const plan=data.plan;
+   const length=Math.max(1,Math.min(120,Math.floor(Number(plan.length)||1)));
+   result.plan={id:plan.id.slice(0,120),name:String(plan.name||'').slice(0,120),length,
+    start:validNumber(plan.start,100000)?plan.start:1,month:validNumber(plan.month,length)&&plan.month>0?plan.month:1,
+    months:Object.fromEntries(Object.entries(plan.months||{}).filter(([key])=>/^[1-9]\d*$/.test(key)&&Number(key)<=length).map(([key,value])=>[key,{
+     ...restore(value,false),plan:undefined,scale:validNumber(value?.scale,100)&&value.scale>0?value.scale:1,
+     deployed:validNumber(value?.deployed,1000000)?value.deployed:0,
+     units:Array.isArray(value?.units)?value.units.filter(x=>typeof x==='string').slice(0,1000):[],
+     pilots:Array.isArray(value?.pilots)?value.pilots.filter(x=>typeof x==='string').slice(0,1000):[],
+     confirmed:value?.confirmed===true
+    }]))};
+  }
+  if(result.plan&&!result.plan.months[result.plan.month])result.plan.months[result.plan.month]=newMonth(1);
+  return result;
+ }
+ const plan=()=>state.support.plan;
+ function newMonth(scale,previous){
+  return {...fresh(),scale:previous?.scale||scale,deployed:0,units:previous?.units.slice()||[],pilots:[],confirmed:false};
+ }
+ function currentMonth(){
+  const contract=plan();
+  if(!contract)return state.support;
+  return contract.months[contract.month];
+ }
+ const selected=currentMonth;
+ function limits(scale,deployed){
+  const maxBV=3000*scale,base=32*scale;
+  const bonus=Math.min(base,Math.floor(Math.max(0,maxBV-deployed)/20));
+  return {maxBV,base,bonus,allowance:base+bonus};
+ }
+ function deploymentUnits(){
+  return state.roster.map(unit=>{
+   const pilot=state.pilots.find(pilot=>pilot.id===unit.pilotId);
+   return {id:unit.id,name:unit.unit||'Unnamed unit',pilot,bv:BattleTechSheetData.adjustedValue(unit.bv,pilot)};
+  });
+ }
+ function openDeployment(){
+  const current=selected(),contract=plan(),dialog=$('#bsp-deployment');
+  if(!contract)return;
+  dialog.querySelector('h2').textContent='Deployment · Month '+contract.month;
+  dialog.querySelector('[name="scale"]').value=current.scale;
+  const areas=dialog.querySelector('[data-bsp-units]');
+  areas.innerHTML=deploymentUnits().map(unit=>'<label class="inline-check"><input type="checkbox" name="unit" value="'+esc(unit.id)+'"'+
+   (current.units.includes(unit.id)?' checked':'')+'>'+esc(unit.name)+(unit.pilot?' · '+esc(unit.pilot.name||'Unnamed pilot'):'')+' · '+money(unit.bv)+' BV</label>').join('')||
+   '<p>Add units on the Force sheet to include them in a deployment.</p>';
+  if(!dialog.open)dialog.showModal();
+  previewDeployment();
+ }
+ function readDeployment(form){
+  const fields=new FormData(form);
+  const scale=Math.max(1,Math.min(100,Math.floor(Number(fields.get('scale'))||1)));
+  const set=new Set(fields.getAll('unit'));
+  const units=deploymentUnits().filter(unit=>set.has(unit.id));
+  const deployed=units.reduce((sum,unit)=>sum+unit.bv,0);
+  return {scale,units,deployed,...limits(scale,deployed)};
+ }
+ function previewDeployment(){
+  const form=$('#bsp-deployment-form');
+  const summary=readDeployment(form);
+  $('#bsp-deployment-summary').textContent=money(summary.deployed)+' / '+money(summary.maxBV)+' BV deployed · '+summary.base+' base + '+summary.bonus+' converted = '+summary.allowance+' BSP';
+ }
+ function beginOffer(offer){
+  if(plan()?.id!==offer.id){
+   const length=Math.max(1,Math.min(120,Math.floor(Number(offer.months)||1)));
+   const scale=Math.max(1,Math.min(100,Math.floor(Number(offer.scale)||1)));
+   state.support.plan={id:offer.id,name:offer.name,length,start:state.month,month:1,months:{1:newMonth(scale)}};
+  }
+  save();
+  openDeployment();
+ }
+ function bindContract(entry){
+  const contract=plan();
+  if(contract&&entry.offerId&&contract.id===entry.offerId){contract.id=entry.signedAt;contract.start=entry.startMonth;save();if(!selected().confirmed)openDeployment();return;}
+  beginOffer({id:entry.signedAt,name:entry.contract.name,months:entry.contract.months,scale:entry.contract.scale||state.force.scale});
+ }
+ function showMonth(value,prompt=true){
+  const contract=plan();
+  if(!contract||!validNumber(value,contract.length)||!value)return;
+  const prior=contract.months[value-1];
+  if(!contract.months[value])contract.months[value]=newMonth(contract.months[1]?.scale||1,prior);
+  contract.month=value;
+  refresh();
+  if(prompt&&!selected().confirmed)openDeployment();
+ }
+ function campaignMonth(entry){
+  const contract=plan();
+  if(!entry||contract?.id!==entry.signedAt)return;
+  const number=state.month-entry.startMonth+1;
+  if(number<=contract.length)showMonth(number);
+ }
+ function participation(entry){
+  const contract=plan();
+  if(contract?.id!==entry.signedAt)return [];
+  const elapsed=state.month-entry.startMonth+1;
+  return [...new Set(Object.entries(contract.months).filter(([month,value])=>value.confirmed&&Number(month)<=elapsed)
+   .flatMap(([,value])=>value.pilots))];
+ }
+ function carryAssets(){
+  const contract=plan(),current=selected();
+  if(!contract||contract.month<=1||!current.confirmed)return;
+  const entries=contract.months[contract.month-1]?.entries||[];
+  const already=new Set(current.entries.map(entry=>entry.carriedFrom).filter(Boolean));
+  const carry=entries.filter(entry=>!byId.get(entry.asset).strike&&!entry.used&&!already.has(entry.id));
+  const total=carry.reduce((sum,entry)=>sum+entry.cost,0);
+  if(total>remaining()){notify('Keeping all available assets requires '+total+' BSP. Free some BSP in this month first.');return;}
+  if(carry.length+current.entries.length>500){notify('The mission loadout cannot hold more than 500 cards.');return;}
+  current.entries.push(...carry.map(entry=>({...entry,id:crypto.randomUUID(),carriedFrom:entry.id})));
+  refresh();
+  notify(carry.length?carry.length+' assets kept in this month’s BSP budget.':'No additional unexpended assets to keep.');
+ }
+ const budget=()=>selected().budget??(plan()?0:Math.max(0,Math.min(100000,Math.floor(numeric(state.force.bsp)))));
+ const allocated=()=>selected().entries.reduce((sum,entry)=>sum+entry.cost,0);
+ const remaining=()=>budget()-allocated();
+ const uses=card=>card.uses||1;
+ let filter='',kind='',scope='all',affordable=false,openEntry,openCard;
+ function shown(card){
+  const normalized=(card.name+' '+card.kind+' '+(card.specials||'')).toLowerCase();
+  return (!filter||normalized.includes(filter.trim().toLowerCase()))&&
+   (!kind||card.kind===kind)&&(scope==='all'||(scope==='strikes')===Boolean(card.strike))&&
+   (!affordable||card.costs?.some(cost=>cost<=remaining()));
+ }
+ function money(value){return fmt.format(value);}
+ function face(card){
+  const id=card.name.split(/[\s–·]+/).filter(Boolean).map(word=>word[0]).join('').slice(0,3).toUpperCase();
+  return '<span class="bsp-thumb" aria-hidden="true"><small>'+esc(glyph[card.kind]||'BS')+'</small><strong>'+esc(id)+'</strong></span>';
+ }
+ function costs(card){
+  return card.costs?card.costs.join(' / ')+' BSP':'Set mission cost';
+ }
+ function resultCards(){
+  const matches=catalog.filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
+  return matches.length?matches.map(card=>'<button type="button" class="bsp-tile" data-bsp-card="'+card.id+'">'+face(card)+
+   '<span><strong>'+esc(card.name)+'</strong><small>'+esc(card.kind)+'</small><small>'+esc(costs(card))+'</small></span></button>').join(''):
+   '<p>No support matches these filters.</p>';
+ }
+ function loadout(){
+  return selected().entries.map(entry=>{
+   const card=byId.get(entry.asset),left=uses(card)-entry.used;
+   const status=left?(uses(card)>1?left+' groupings left':'Available'):'Expended';
+   return '<button type="button" class="bsp-tile'+(left?'':' bsp-expended')+'" data-bsp-entry="'+esc(entry.id)+'">'+face(card)+
+    '<span><strong>'+esc(card.name)+'</strong><small>'+money(entry.cost)+' BSP · '+esc(status)+'</small></span></button>';
+  }).join('')||'<p>Choose support from the catalog to build your mission loadout.</p>';
+ }
+ function render(){
+  const mission=selected();
+  const contract=plan();
+  const monthControls=contract?'<div class="actions"><strong>'+esc(contract.name)+'</strong><label>Contract month<select id="bsp-month">'+Array.from({length:contract.length},(_,i)=>'<option value="'+(i+1)+'"'+(contract.month===i+1?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label><button data-bsp-deploy>Set deployment</button>'+ (contract.month>1?'<button data-bsp-keep>Keep assets</button>':'')+'</div><p>'+ (mission.confirmed?'Scale '+mission.scale+' · '+money(mission.deployed)+' deployed BV · '+limits(mission.scale,mission.deployed).base+' base BSP + '+limits(mission.scale,mission.deployed).bonus+' converted BSP':'Set the deployment to calculate this month’s BSP.')+'</p>':'';
+  return '<section class="sheet bsp-planner"><div class="section-head"><h2>Battlefield Support</h2>'+(!contract?'<button type="button" data-bsp-reset>New mission</button>':'')+'</div>'+monthControls+(!contract?
+   '<form id="bsp-budget" class="fields"><label>Mission name<input name="name" maxlength="100" value="'+esc(mission.name)+'"></label>'+
+   '<label>BSP allowance<input type="number" name="budget" min="0" max="100000" step="1" required value="'+budget()+'"></label>'+
+   '<button type="submit">Set mission budget</button></form>':'')+
+   '<dl class="bsp-totals"><div><dt>Allowance</dt><dd>'+money(budget())+'</dd></div><div><dt>Allocated</dt><dd>'+money(allocated())+'</dd></div>'+
+   '<div><dt>Remaining</dt><dd>'+money(remaining())+'</dd></div><div><dt>Expended</dt><dd>'+mission.entries.filter(x=>x.used===uses(byId.get(x.asset))).length+'</dd></div></dl>'+
+   (remaining()<0?'<p role="alert">The loadout is over budget. Increase the allowance or remove unused support.</p>':'')+'</section>'+
+   '<section class="sheet"><h2>Mission loadout</h2><div class="bsp-grid">'+loadout()+'</div></section>'+
+   '<section class="sheet"><h2>Support catalog</h2><div class="fields">'+
+   '<label>Search assets and strikes<input type="search" id="bsp-search" value="'+esc(filter)+'"></label>'+
+   '<label>Support<select id="bsp-scope">'+[['all','All support'],['assets','Assets'],['strikes','Strikes']].map(([id,label])=>
+     '<option value="'+id+'"'+(scope===id?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+   '<label>Category<select id="bsp-kind"><option value="">All categories</option>'+types.map(type=>
+     '<option'+(kind===type?' selected':'')+'>'+esc(type)+'</option>').join('')+'</select></label>'+
+   '<label class="inline-check"><input type="checkbox" id="bsp-affordable" '+(affordable?'checked':'')+'> Within remaining BSP</label>'+
+   '</div><div id="bsp-results" class="bsp-grid">'+resultCards()+'</div></section>';
+ }
+ function facts(card,entry){
+  const stats=card.strike?[['BSP cost',card.costs[0]],['BV equivalent',card.bv],['Target number',card.tn],['Damage',card.dv]]:
+   [['Mission BSP',entry?entry.cost:card.costs?.join(' / ')],['Reference PV',card.pv],['Campaign SP',card.sp],
+    ['Movement',card.mp],['TMM',card.tmm],['Short / medium / long',card.range],['Skill',entry?card.skill?.split('/')[entry.grade]||card.skill:card.skill],
+    ['Damage',card.dv],['Destroy check',card.dc],['Damage threshold',card.th]];
+  return '<dl class="bsp-facts">'+stats.filter(([,value])=>value!==undefined&&value!==null).map(([label,value])=>
+   '<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>';
+ }
+ function show(card,entry){
+  openCard=card;openEntry=entry;
+  const dialog=document.querySelector('#bsp-dialog');
+  const body=dialog.querySelector('.bsp-card-body');
+  dialog.querySelector('h2').textContent=card.name;
+  body.innerHTML='<article class="bsp-detail">'+face(card)+'<p class="bsp-category">'+esc(card.kind)+'</p>'+facts(card,entry)+
+   (card.specials&&card.specials!=='—'?'<p><strong>Specials</strong> '+esc(card.specials)+'</p>':'')+
+   (card.notes?'<p>'+esc(card.notes)+'</p>':'')+'</article>';
+  if(entry){
+   const left=uses(card)-entry.used;
+   body.insertAdjacentHTML('beforeend','<div class="actions bsp-card-actions"><output>'+esc(uses(card)>1?left+' / '+uses(card)+' groupings left':left?'Available':'Expended')+'</output>'+
+    '<button class="primary" data-bsp-use '+(left?'':'disabled')+'>'+(uses(card)>1?'Spend one grouping':card.strike?'Expend strike':'Expend asset')+'</button>'+
+    (entry.used?'<button data-bsp-undo>Undo use</button>':'<button data-bsp-remove>Remove from loadout</button>')+'</div>');
+  }else{
+   const selectable=card.costs?.length>1||Boolean(card.skill&&card.skill.split('/')[1]&&card.skill.split('/')[1]!=='—');
+   const grades=selectable?'<label>Skill tier<select name="grade"><option value="0">Standard</option><option value="1">Improved</option></select></label>':'';
+   const fallback=card.costs?'':'<label>Mission BSP cost<input name="cost" type="number" min="0" max="100000" step="1" required></label><small>The reference provides PV but no mission BSP price for this asset.</small>';
+   body.insertAdjacentHTML('beforeend','<form id="bsp-purchase" class="bsp-card-actions">'+grades+fallback+
+    '<p>Remaining budget <strong>'+money(remaining())+' BSP</strong></p><button class="primary" type="submit">Add to mission loadout</button></form>');
+  }
+  if(!dialog.open)dialog.showModal();
+ }
+ function refresh(){
+  if(active==='bsp')$('#panel').innerHTML=render();
+  save();
+ }
+ function updateCatalog(){
+  const list=$('#bsp-results');if(list)list.innerHTML=resultCards();
+ }
+ function add(card,grade,manualCost){
+  const amount=card.costs?(card.costs[grade]??card.costs[0]):manualCost;
+  if(plan()&&!selected().confirmed)return false;
+  if(!validNumber(amount,100000)||amount>remaining()||selected().entries.length>=500)return false;
+  selected().entries.push({id:crypto.randomUUID(),asset:card.id,grade,cost:amount,used:0});
+  return true;
+ }
+ function listen(){
+  document.addEventListener('input',event=>{
+   if(event.target.id==='bsp-search'){filter=event.target.value;updateCatalog();}
+  });
+  document.addEventListener('change',event=>{
+   if(event.target.closest('#bsp-deployment-form')){previewDeployment();return;}
+   if(event.target.id==='bsp-month'){showMonth(Number(event.target.value));return;}
+   if(event.target.id==='bsp-kind')kind=event.target.value;
+   else if(event.target.id==='bsp-scope')scope=event.target.value;
+   else if(event.target.id==='bsp-affordable')affordable=event.target.checked;
+   else return;
+   updateCatalog();
+  });
+  document.addEventListener('submit',event=>{
+   if(event.target.id==='bsp-deployment-form'){
+    event.preventDefault();
+    const result=readDeployment(event.target);
+    if(result.deployed>result.maxBV){$('#bsp-deployment-summary').textContent='Deployment exceeds '+money(result.maxBV)+' BV.';return;}
+    Object.assign(selected(),{scale:result.scale,units:result.units.map(unit=>unit.id),pilots:result.units.map(unit=>unit.pilot?.id).filter(Boolean),deployed:result.deployed,budget:result.allowance,confirmed:true});
+    $('#bsp-deployment').close();active='bsp';save();render();
+    return;
+   }
+   if(!['bsp-budget','bsp-purchase'].includes(event.target.id))return;
+   event.preventDefault();
+   const data=new FormData(event.target);
+   if(event.target.id==='bsp-budget'){
+    const next=Number(data.get('budget'));
+    if(!validNumber(next,100000))return;
+    selected().name=String(data.get('name')).trim();selected().budget=next;
+    refresh();return;
+   }
+   const grade=data.get('grade')==='1'?1:0;
+   const entered=data.get('cost');
+   const cost=typeof entered==='string'&&entered.trim()?Number(entered):NaN;
+   if(!add(openCard,grade,cost)){
+    $('#bsp-message').textContent='This selection does not fit the available BSP or the loadout is full.';return;
+   }
+   $('#bsp-dialog').close();
+   refresh();
+  });
+  document.addEventListener('click',event=>{
+   const button=event.target.closest('[data-bsp-card],[data-bsp-entry],[data-bsp-deploy],[data-bsp-keep],[data-bsp-reset],[data-bsp-use],[data-bsp-undo],[data-bsp-remove]');
+   if(!button)return;
+   const message=$('#bsp-message');message.textContent='';
+   if(button.hasAttribute('data-bsp-deploy')){openDeployment();return;}
+   if(button.hasAttribute('data-bsp-keep')){carryAssets();return;}
+   if(button.hasAttribute('data-bsp-reset')){
+    if(selected().entries.length&&!confirm('Clear the current Battlefield Support loadout and start a new mission?'))return;
+    state.support=fresh();refresh();return;
+   }
+   const {bspCard,bspEntry}=button.dataset;
+   if(bspCard){show(byId.get(bspCard));return;}
+   if(bspEntry){
+    const entry=selected().entries.find(item=>item.id===bspEntry);
+    if(entry)show(byId.get(entry.asset),entry);
+    return;
+   }
+   if(!openEntry||!selected().entries.includes(openEntry)){ $('#bsp-dialog').close();return; }
+   if(button.hasAttribute('data-bsp-remove')&&!openEntry.used){
+    selected().entries=selected().entries.filter(entry=>entry!==openEntry);
+    $('#bsp-dialog').close();refresh();return;
+   }
+   const delta=button.hasAttribute('data-bsp-use')?1:-1;
+   openEntry.used=Math.max(0,Math.min(uses(openCard),openEntry.used+delta));
+   refresh();show(openCard,openEntry);
+  });
+ }
+ return {fresh,restore,render,listen,beginOffer,bindContract,campaignMonth,participation};
+})();

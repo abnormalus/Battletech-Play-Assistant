@@ -35,3 +35,9 @@ The PWA source lives in `docs/`. Bump the cache version in `docs/sw.js` when cha
 ## Classic printable PDF
 
 Open a linked unit to view its filled Classic PDF. With GitHub connected, the first player to attach the supported E-CAT35001RS blank PDF shares it with everyone in the private repository. Other players load that template automatically. The app fills the matching biped, quad, ground, VTOL, or naval page. Formation sheets are combined into one printable PDF.
+
+## Battlefield Support
+
+Select a contract offer, choose the track Scale and deploying units, and confirm the deployment. The monthly budget starts at 32 BSP per Scale and converts unused BV at 20 BV per BSP, up to another 32 BSP per Scale. In **Battlefield Support**, filter the catalog and add cards to each month’s loadout. The first catalog price is Standard and the second is Improved when both are supplied. For assets with only reference PV, enter your mission price. **Keep assets** copies unexpended assets from the previous month, charged to the destination month’s allowance. Use a card during play, or spend a minefield grouping one at a time.
+
+At **Resolve contract**, each pilot can train one skill by one rating. Pilots recorded as deployed in the contract pay the listed SP rate. Other pilots pay triple. Training applies to the pilot roster and the warchest ledger at settlement.

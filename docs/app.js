@@ -98,6 +98,7 @@ function signContract() {
   exchanges:budget?.credits||0,steps:state.draft?{...state.draft.steps}:undefined,
   offeredSteps:state.draft?{...state.draft.base}:undefined});
  active='history';save();render();
+ BattlefieldSupport.bindContract(state.history.at(-1));
  notify('Contract signed and added to MSRB History.');
 }
 function renderHistory() {
@@ -112,6 +113,7 @@ function renderHistory() {
     '<time datetime="'+esc(entry.signedAt)+'">'+new Date(entry.signedAt).toLocaleDateString()+'</time></div><dl class="history-facts">'+
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+' · Month '+entry.resolution.month+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
+    (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+esc(row.skill)+' '+row.before+' → '+row.after+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
     (c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
@@ -145,7 +147,46 @@ function advanceMonth() {
  if(!confirm('Record month '+state.month+' with '+fmt.format(numeric(row.cost))+' SP upkeep and '+fmt.format(numeric(row.paid))+' SP pay?'))return;
  state.ledger.push(row);
  state.month++;
- save();render();notify('Month '+row.month+' recorded in the warchest ledger.');
+ save();render();BattlefieldSupport.campaignMonth(activeContract());notify('Month '+row.month+' recorded in the warchest ledger.');
+}
+function skillTrainingCost(skill,rating,participated){
+ const current=Number(rating);
+ if(!Number.isInteger(current)||current<2||current>8||!['gunnery','piloting'].includes(skill))return null;
+ const base=(skill==='gunnery'?100:50)*2**Math.max(0,5-current);
+ return base*(participated?1:3);
+}
+function renderFinalization(entry){
+ const pilots=new Set(BattlefieldSupport.participation(entry));
+ const list=$('#contractTraining');
+ list.replaceChildren();
+ for(const pilot of state.pilots){
+  const label=document.createElement('label');
+  label.textContent=(pilot.name||'Unnamed pilot')+(pilots.has(pilot.id)?' · Deployed':' · Not deployed');
+  const options=document.createElement('select');
+  options.name='training-'+pilot.id;
+  options.add(new Option('No advancement',''));
+  for(const skill of ['gunnery','piloting']){
+   const price=skillTrainingCost(skill,pilot[skill],pilots.has(pilot.id));
+   if(price!==null)options.add(new Option((skill==='gunnery'?'Gunnery':'Piloting')+' '+pilot[skill]+' → '+(Number(pilot[skill])-1)+' · '+fmt.format(price)+' SP',skill));
+  }
+  label.append(options);list.append(label);
+ }
+ if(!state.pilots.length)list.textContent='Add pilots on the Force sheet to train them after a future contract.';
+ $('#trainingTotal').textContent='Training total: 0 SP';
+ $('#resolutionError').textContent='';
+}
+function chosenTraining(entry,data){
+ const deployed=new Set(BattlefieldSupport.participation(entry));
+ return state.pilots.flatMap(pilot=>{
+  const skill=data.get('training-'+pilot.id);
+  const cost=skillTrainingCost(skill,pilot[skill],deployed.has(pilot.id));
+  if(cost===null)return [];
+  return [{pilot,skill,cost,deployed:deployed.has(pilot.id)}];
+ });
+}
+function updateTrainingTotal(event){
+ const entries=resolvingContract?chosenTraining(resolvingContract,new FormData(event.currentTarget)):[];
+ $('#trainingTotal').textContent='Training total: '+fmt.format(entries.reduce((total,row)=>total+row.cost,0))+' SP';
 }
 let resolvingContract;
 function openResolution() {
@@ -154,6 +195,7 @@ function openResolution() {
  const dialog=$('#resolveContract');
  dialog.querySelector('form[data-resolution]').reset();
  dialog.querySelector('[data-contract-name]').textContent=resolvingContract.contract.name+' · Month '+state.month;
+ renderFinalization(resolvingContract);
  dialog.showModal();
 }
 function resolveContract(event) {
@@ -161,22 +203,37 @@ function resolveContract(event) {
  const entry=resolvingContract;
  if(!entry||entry!==activeContract()){$('#resolveContract').close();notify('The active contract changed.');return;}
  if(state.ledger.length>=1000){notify('The ledger has reached 1,000 rows.');$('#resolveContract').close();return;}
- const result=cleanResolution({...Object.fromEntries(new FormData(event.target)),month:state.month});
+ const form=new FormData(event.target);
+ const result=cleanResolution({...Object.fromEntries(form),month:state.month});
  if(!result)return;
+ const training=chosenTraining(entry,form);
+ const trainingCost=training.reduce((total,row)=>total+row.cost,0);
+ if(trainingCost>0&&trainingCost>companyFinances(state).currentSP+result.paid+result.scrap){$('#resolutionError').textContent='Insufficient Warchest SP for training after settlement.';return;}
+ if(training.length&&state.ledger.length>=999){$('#resolutionError').textContent='The ledger needs two free rows for settlement and training.';return;}
+ entry.deployedPilots=BattlefieldSupport.participation(entry);
+ if(state.support.plan?.id===entry.signedAt)entry.supportPlan=structuredClone(state.support.plan);
+ entry.training=training.map(({pilot,skill,cost,deployed})=>{
+  const before=Number(pilot[skill]);pilot[skill]=String(before-1);pilot.advance=String(numeric(pilot.advance)+1);
+  const description=(skill==='gunnery'?'Gunnery':'Piloting')+' '+before+' → '+(before-1)+' · '+cost+' SP · '+entry.contract.name;
+  pilot.training=[pilot.training,description].filter(Boolean).join('\n');
+  return {pilotId:pilot.id,name:pilot.name||'Unnamed pilot',skill,before,after:before-1,cost,deployed};
+ });
  state.ledger.push({date:localDate(),month:String(state.month),event:'Contract resolved · '+entry.contract.name,
   paid:String(result.paid+result.scrap),rep:String(result.rep)});
+ if(trainingCost)state.ledger.push({date:localDate(),month:String(state.month),event:'Personnel training · '+entry.contract.name,cost:String(trainingCost)});
  entry.resolution=result;resolvingContract=undefined;
  $('#resolveContract').close();
  save();render();notify('Contract resolved and settlement recorded.');
 }
 const storageKey = 'mercenaries-campaign-v1';
-const fresh = () => ({version:1,month:1,force:{},contract:{},employment:{},roster:[],pilots:[],formations:[],ledger:[],board:{options:{traveling:6,model:'standard'}},history:[],draft:null});
+const fresh = () => ({version:1,month:1,force:{},contract:{},employment:{},roster:[],pilots:[],formations:[],ledger:[],support:BattlefieldSupport.fresh(),board:{options:{traveling:6,model:'standard'}},history:[],draft:null});
 function localDate(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');}
 const numeric = v => Number.isFinite(Number(v)) ? Number(v) : 0;
 function validated(source) {
  if (source?.version !== 1) throw Error('Choose a version 1 campaign backup.');
  source={...source,roster:source.vehicleRoster??source.roster,pilots:source.pilotRoster??source.pilots,ledger:source.financialLedger??source.ledger};
  const cleaned = fresh();
+ cleaned.support=BattlefieldSupport.restore(source.support);
  const safeId=id=>typeof id==='string'&&/^[a-z0-9-]{1,72}$/i.test(id);
  const acceptId=(id,used)=>{const next=safeId(id)&&!used.has(id)?id:crypto.randomUUID();used.add(next);return next;};
  const pilotIds=new Set(), unitIds=new Set(), formationIds=new Set(), assigned=new Set();
@@ -246,7 +303,11 @@ function validated(source) {
      return {signedAt:new Date(entry.signedAt).toISOString(),offerId:typeof entry.offerId==='string'?entry.offerId.slice(0,60):undefined,
        contract,agreement:values(entry.agreement??{},'employment'),company:String(entry.company||'').slice(0,12000),
        startMonth:Number.isSafeInteger(entry.startMonth)&&entry.startMonth>0?entry.startMonth:1,
-        resolution:cleanResolution(entry.resolution),key:contractKey(contract),reputationUsed:Math.max(0,Math.min(200,Math.floor(numeric(entry.reputationUsed)))),
+        resolution:cleanResolution(entry.resolution),
+        deployedPilots:Array.isArray(entry.deployedPilots)?entry.deployedPilots.filter(id=>typeof id==='string').slice(0,1000):[],
+        supportPlan:entry.supportPlan?BattlefieldSupport.restore({plan:entry.supportPlan}).plan:undefined,
+        training:Array.isArray(entry.training)?entry.training.filter(row=>row&&['gunnery','piloting'].includes(row.skill)).slice(0,1000).map(row=>({pilotId:String(row.pilotId||''),name:String(row.name||'').slice(0,120),skill:row.skill,before:numeric(row.before),after:numeric(row.after),cost:numeric(row.cost),deployed:row.deployed===true})):[],
+        key:contractKey(contract),reputationUsed:Math.max(0,Math.min(200,Math.floor(numeric(entry.reputationUsed)))),
        exchanges:Math.max(0,Math.min(2,Math.floor(numeric(entry.exchanges)))),
        steps:validSteps(entry.steps)||undefined,offeredSteps:validSteps(entry.offeredSteps)||undefined};
    });
@@ -337,7 +398,9 @@ function renderFormations() {
 function render() {
  $('#tabs').querySelectorAll('button').forEach(button=>button.setAttribute('aria-current',button.dataset.tab===active));
  const panel=$('#panel');
- if(active==='board'){
+ if(active==='bsp'){
+   panel.innerHTML=BattlefieldSupport.render();
+ } else if(active==='board'){
    panel.innerHTML=renderBoard();
  } else if(active==='history'){
    panel.innerHTML=renderHistory();
@@ -525,6 +588,7 @@ $('#panel').addEventListener('input',event=>{
  save();totals();
 });
 $('#resolveContract form[data-resolution]').addEventListener('submit',resolveContract);
+$('#resolveContract form[data-resolution]').addEventListener('change',updateTrainingTotal);
 $('#panel').addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button) return;
@@ -688,6 +752,7 @@ function exportBoard() {
  notify('Downloaded ten contract offers.');
 }
 function loadOffer(index) {
+ if(activeContract()){notify('Resolve the active contract before selecting another offer.');return;}
  const o=boardOffers().find(offer=>offer.index===index);
  if(!o)return;
  const id=state.board.published.seed+'-'+o.index;
@@ -701,6 +766,7 @@ function loadOffer(index) {
   brief:ContractBoard.summary(o).join('\n')};
  state.draft={id,base:{...o.steps},steps:{...o.steps},scale:o.scale,grossTravel:o.grossTravel,travels:o.travels};
  active='contract';save();render();notify('Offer loaded. Negotiate the terms, then sign to log it.');
+ BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});
 }
 $('#panel').addEventListener('submit',event=>{
  if(event.target.id==='formationForm'){
@@ -982,3 +1048,4 @@ window.setInterval(()=>{if(!document.hidden)syncCompany(false);},60000);
 
 render();
 restoreGitHub();
+BattlefieldSupport.listen();
