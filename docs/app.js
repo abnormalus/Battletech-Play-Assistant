@@ -409,7 +409,7 @@ const notify = message => { $('#status').textContent = message; };
 let state = fresh();
 try {const saved=localStorage.getItem(storageKey); if(saved) state=validated(JSON.parse(saved));}
 catch {notify('Saved campaign could not be loaded. You can import a backup.');}
-let active='force';
+let active='mechs';
 let pdfURL;
 const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = new Intl.NumberFormat();
@@ -480,9 +480,13 @@ function spaPlatformField(row){
  return '<label>SPA unit type<select data-spa-unit="'+esc(row.id)+'">'+Object.entries(SpecialPilotAbilities.platforms).map(([id,name])=>
   '<option value="'+esc(id)+'"'+((row.spaPlatform||'')===id?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
 }
-function renderFormations() {
+function renderPilots() {
  const pilotRows=state.pilots.map((pilot,index)=>'<section class="row"><div class="section-head"><h3>'+esc(pilot.name||'New pilot')+
   '</h3><button data-action="remove-pilot" data-index="'+index+'">Remove pilot</button></div><div class="fields">'+inputs('pilots',index)+'</div>'+(pilot.spa?.length?'<p>Purchased abilities: '+esc(SpecialPilotAbilities.summarize({...pilot,special:''}))+'</p>':'')+'</section>').join('');
+ return spaSettingsPanel()+'<section class="sheet"><div class="section-head"><h2>Pilot roster</h2><button data-action="add-pilot">+ Add pilot</button></div>'+
+  '<div class="fields"><label>Force skill advances<output id="forceAdvances"></output></label></div>'+pilotRows+'</section>';
+}
+function renderFormations() {
  const units=state.roster.map((row,index)=>({row,index}));
  const groups=[...state.formations];
  if(units.some(({row})=>!row.formationId))groups.unshift({id:'',name:'Unassigned'});
@@ -495,8 +499,7 @@ function renderFormations() {
     '<button data-action="link-unit" data-index="'+index+'">'+(row.sheet?'Change linked sheet':'Find unit')+'</button>'+
     '<button data-action="remove" data-group="roster" data-index="'+index+'">Remove unit</button></div></div><div class="fields">'+inputs('roster',index)+pilotOptions(row)+spaPlatformField(row)+'</div></div>').join('')+'</section>';
  }).join('');
- return spaSettingsPanel()+'<section class="sheet"><div class="section-head"><h2>Pilot roster</h2><button data-action="add-pilot">+ Add pilot</button></div>'+pilotRows+'</section>'+
-  '<section class="sheet"><h2>Vehicle roster</h2><form id="formationForm" class="actions"><label>Formation name<input name="name" maxlength="120" required></label><button class="primary">+ Add formation</button></form></section>'+formations;
+ return '<section class="sheet"><h2>Unit roster</h2><form id="formationForm" class="actions"><label>Formation name<input name="name" maxlength="120" required></label><button class="primary">+ Add formation</button></form></section>'+formations;
 }
 function render() {
  $('#tabs').querySelectorAll('button').forEach(button=>button.setAttribute('aria-current',button.dataset.tab===active));
@@ -510,9 +513,11 @@ function render() {
  } else if(active==='reference'){
    panel.replaceChildren($('#reference').content.cloneNode(true));
    showPDF();
- } else if(active==='force'){
+ } else if(active==='mechs'){
    panel.innerHTML='<section class="sheet"><h2>Mercenary force record</h2><div class="fields">'+inputs('force')+
-    '<label>Force skill advances<output id="forceAdvances"></output></label></div></section>'+renderFormations();
+    '</div></section>'+renderFormations();
+ } else if(active==='pilots'){
+   panel.innerHTML=renderPilots();
  } else if(active==='contract'){
    panel.innerHTML=campaignTimePanel()+'<section class="sheet"><h2>Company finances</h2><p id="companyFinances"></p></section><section class="sheet"><div class="section-head"><h2>Mercenary contract record</h2><button class="primary" data-action="sign-contract">Sign contract</button></div><div class="fields">'+inputs('contract')+'</div></section>'+negotiationPanel()+'<section class="sheet"><div class="section-head"><h2>Financial ledger</h2><button class="primary" data-action="add" data-group="ledger">Add transaction</button></div><p>Coverage and payments add to the balance. Enter costs as positive amounts to subtract them.</p>'+
      (state.ledger.length?'<div class="ledger"><table><thead><tr>'+fields.ledger.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'<th scope="col">Balance</th><th scope="col">Actions</th></tr></thead><tbody>'+
