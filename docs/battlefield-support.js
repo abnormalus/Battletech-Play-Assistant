@@ -524,7 +524,7 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
     rows.map(([damage,modifier])=>'<tr><td>'+esc(damage)+'</td><td>'+esc(modifier)+'</td></tr>').join('')+'</tbody></table>';
   }
   const stats=card.strike?[['BSP cost',card.costs[0]],['BV equivalent',card.bv],['Target number',card.tn],['Damage',card.dv]]:
-   [[shopping?'Regular BSP':'Normal BSP',card.costs?.[0]],['Veteran BSP',shopping||card.costs?.[1]===undefined?card.costs?.[1]:'“'+card.costs[1]+'”'],['Allocated BSP',entry?.cost],['Scenario BSP',card.scenarioBsp?.join(' / ')],['Structural points',card.structure],['Coverage',card.radius?card.radius+' hexes':undefined],['Construction',card.construction],
+   [[shopping?'Regular BSP':'Normal BSP',card.costs?.[0]],['Veteran BSP',card.costs?.[1]],['Allocated BSP',entry?.cost],['Scenario BSP',card.scenarioBsp?.join(' / ')],['Structural points',card.structure],['Coverage',card.radius?card.radius+' hexes':undefined],['Construction',card.construction],
     ['Movement',card.mp],['TMM',card.tmm],['Short / medium / long',card.range],['Skill',entry?card.skill?.split('/')[entry.grade]||card.skill:card.skill],
     ['Damage',card.dv],['Destroy check',card.dc],['Damage threshold',card.th],['Tech base',card.faction],['Weapons',card.weapon],['Firing arc',card.arc],['Ammunition',card.ammo]];
   return '<dl class="bsp-facts">'+stats.filter(([,value])=>value!==undefined&&value!==null).map(([label,value])=>
