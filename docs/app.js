@@ -110,7 +110,7 @@ function missionGoal(entry,goal,tier,options,slot=0){
   options.map(item=>'<option value="'+esc(item.id)+'"'+(id===item.id?' selected':'')+'>'+esc(item.category+' · '+item.title)+'</option>').join('')+'</select></label>';
  if(!goal)return '<section><h4>'+label+'</h4>'+choice+'</section>';
  const target=goal.title+' '+goal.condition+' '+(parameters['Target type']||'');
- const kind=/bridge|crossing/i.test(target)?'Target Bridges':/buildings?|installation|industrial facility/i.test(target)?'Target Buildings':'';
+ const kind=/\b(?:ecm|radar|active probe)\b/i.test(target)?'Target Installations':/bridge|crossing/i.test(target)?'Target Bridges':/buildings?|installation|industrial facility/i.test(target)?'Target Buildings':'';
  const refs=kind?'<details><summary>'+kind+' cards</summary><div class="actions">'+BattlefieldSupport.objectiveCards(kind).map(card=>
   '<button type="button" data-bsp-card="'+esc(card.id)+'">'+esc(card.name)+'</button>').join('')+'</div></details>':'';
  const editor=entry.resolution?'':'<form data-mission-goal="'+tier+'" data-objective-slot="'+slot+'"><div class="fields">'+
