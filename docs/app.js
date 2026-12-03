@@ -478,10 +478,23 @@ function unitLink(row,index) {
  const label=esc(unitLabel(row,index));
  return row.sheet?'<a href="#mechSheet" data-action="view-unit-sheet" data-index="'+index+'">'+label+'</a>':label;
 }
+function pilotAssignment(pilot){
+ const unit=pilotUnit(pilot);
+ return unit?'Assigned to '+(unit.unit?.trim()||'unnamed unit'):'';
+}
+function pilotOptionLabel(pilot){
+ const status=pilotAssignment(pilot)||pilot.availability;
+ return (pilot.name||'Unnamed pilot')+(status?' · '+status:'');
+}
+function updatePilotOptionLabels(pilot){
+ if(!pilot)return;
+ for(const option of document.querySelectorAll('select[data-pilot-unit] option[value="'+pilot.id+'"]')){
+  option.textContent=pilotOptionLabel(pilot);
+ }
+}
 function pilotOptions(row) {
  const selected=state.pilots.find(pilot=>pilot.id===row.pilotId);
- const options=state.pilots.map(pilot=>'<option value="'+esc(pilot.id)+'"'+(pilot===selected?' selected':'')+'>'+esc(pilot.name||'Unnamed pilot')+
-  (pilot.availability?' · '+esc(pilot.availability):'')+'</option>').join('');
+ const options=state.pilots.map(pilot=>'<option value="'+esc(pilot.id)+'"'+(pilot===selected?' selected':'')+'>'+esc(pilotOptionLabel(pilot))+'</option>').join('');
  return '<label>Assigned pilot<select data-pilot-unit="'+row.id+'"><option value="">Unassigned</option>'+options+'</select></label>'+
   (selected?'<p data-pilot-summary="'+esc(selected.id)+'">Gunnery '+esc(selected.gunnery||'—')+' · Piloting '+esc(selected.piloting||'—')+
   '<br>Special pilot abilities: '+esc(SpecialPilotAbilities.summarize(selected)||'—')+'</p>':'');
@@ -499,8 +512,12 @@ function spaPlatformField(row){
   '<option value="'+esc(id)+'"'+((row.spaPlatform||'')===id?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>';
 }
 function renderPilots() {
- const pilotRows=state.pilots.map((pilot,index)=>'<section class="row"><div class="section-head"><h3>'+esc(pilot.name||'New pilot')+
-  '</h3><button data-action="remove-pilot" data-index="'+index+'">Remove pilot</button></div><div class="fields">'+inputs('pilots',index)+'</div>'+(pilot.spa?.length?'<p>Purchased abilities: '+esc(SpecialPilotAbilities.summarize({...pilot,special:''}))+'</p>':'')+'</section>').join('');
+ const pilotRows=state.pilots.map((pilot,index)=>{
+  const assignment=pilotAssignment(pilot);
+  const details=fields.pilots.map(field=>assignment&&field[0]==='availability'?'<label>Assignment<output>'+esc(assignment)+'</output></label>':control('pilots',field,index)).join('');
+  return '<section class="row"><div class="section-head"><h3>'+esc(pilot.name||'New pilot')+
+  '</h3><button data-action="remove-pilot" data-index="'+index+'">Remove pilot</button></div><div class="fields">'+details+'</div>'+(pilot.spa?.length?'<p>Purchased abilities: '+esc(SpecialPilotAbilities.summarize({...pilot,special:''}))+'</p>':'')+'</section>';
+ }).join('');
  return spaSettingsPanel()+'<section class="sheet"><div class="section-head"><h2>Pilot roster</h2><button data-action="add-pilot">+ Add pilot</button></div>'+
   '<div class="fields"><label>Force skill advances<output id="forceAdvances"></output></label></div>'+pilotRows+'</section>';
 }
@@ -689,9 +706,7 @@ $('#panel').addEventListener('input',event=>{
  row[key]=event.target.value;
  if(group==='pilots'){
   if(key==='name')event.target.closest('.row').querySelector('h3').textContent=row.name||'New pilot';
-  if(['name','availability'].includes(key)){
-   for(const option of document.querySelectorAll('select[data-pilot-unit] option[value="'+row.id+'"]'))option.textContent=(row.name||'Unnamed pilot')+(row.availability?' · '+row.availability:'');
-  }
+  if(['name','availability'].includes(key))updatePilotOptionLabels(row);
   if(['gunnery','piloting','special'].includes(key)){
    for(const summary of document.querySelectorAll('[data-pilot-summary="'+row.id+'"]')){
     summary.replaceChildren('Gunnery '+(row.gunnery||'—')+' · Piloting '+(row.piloting||'—'),document.createElement('br'),'Special pilot abilities: '+(SpecialPilotAbilities.summarize(row)||'—'));
@@ -709,6 +724,7 @@ $('#panel').addEventListener('input',event=>{
    container.querySelector('[data-action="link-unit"]').textContent='Link unit sheet';
   }
   container.querySelector('h4').innerHTML=unitLink(row,Number(index))+(row.config?' · '+esc(row.config):'');
+  updatePilotOptionLabels(state.pilots.find(pilot=>pilot.id===row.pilotId));
   queueRosterSearch(event.target);
  }
 
