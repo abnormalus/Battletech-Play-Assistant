@@ -1,0 +1,302 @@
+const MissionObjectives=(()=>{
+ const definitions=[
+  ["P001","Assault","Destroy enemy force","Destroy or force the withdrawal of the opposing force."],
+  ["P002","Assault","Destroy command unit","Eliminate a designated enemy command unit."],
+  ["P003","Assault","Destroy heavy assets","Destroy designated heavy or assault units."],
+  ["P004","Assault","Destroy industrial facility","Destroy designated industrial buildings."],
+  ["P005","Assault","Destroy military installation","Destroy designated military buildings."],
+  ["P006","Assault","Destroy hardened installation","Destroy a fortified or hardened structure."],
+  ["P007","Assault","Destroy communications array","Eliminate enemy communications infrastructure."],
+  ["P008","Assault","Destroy power infrastructure","Destroy designated generators or power facilities."],
+  ["P009","Assault","Destroy supply depot","Destroy designated ammunition, fuel or supply storage."],
+  ["P010","Assault","Neutralize air defenses","Destroy designated anti-aircraft emplacements."],
+  ["P011","Assault","Neutralize artillery","Destroy enemy artillery assets or their control facility."],
+  ["P012","Assault","Neutralize fortifications","Destroy designated turrets, bunkers or defensive emplacements."],
+  ["P013","Assault","Cripple enemy force","Inflict a specified percentage of enemy force losses."],
+  ["P014","Assault","Break enemy morale","Force the opposing force to withdraw."],
+  ["P015","Assault","Assassinate HVT","Locate and eliminate a designated high-value target."],
+  ["P016","Capture","Capture industrial facility","Secure a designated industrial facility intact."],
+  ["P017","Capture","Capture military installation","Secure a designated military installation intact."],
+  ["P018","Capture","Capture fortified position","Remove enemy control of a fortified position."],
+  ["P019","Capture","Capture communications array","Secure communications infrastructure intact."],
+  ["P020","Capture","Capture landing zone","Secure a designated DropShip landing area."],
+  ["P021","Capture","Capture spaceport","Secure designated spaceport facilities."],
+  ["P022","Capture","Capture supply depot","Secure enemy supplies without destroying them."],
+  ["P023","Capture","Capture bridge","Secure a designated crossing intact."],
+  ["P024","Capture","Capture strategic crossroads","Secure a road junction or transportation hub."],
+  ["P025","Capture","Capture high ground","Secure a designated hill or ridgeline."],
+  ["P026","Capture","Capture multiple locations","Secure a specified number of objective locations."],
+  ["P027","Capture","Capture enemy command personnel","Locate and take designated personnel prisoner."],
+  ["P028","Capture","Establish beachhead","Secure an area for follow-on friendly forces."],
+  ["P029","Capture","Capture enemy equipment","Secure a designated vehicle, BattleMech or other asset."],
+  ["P030","Recovery","Recover intelligence","Locate and extract intelligence from a suspected objective site."],
+  ["P031","Recovery","Recover prototype weapon","Locate and extract experimental weaponry."],
+  ["P032","Recovery","Recover prototype technology","Locate and extract experimental equipment."],
+  ["P033","Recovery","Recover prototype BattleMech","Secure and evacuate a prototype BattleMech."],
+  ["P034","Recovery","Recover prototype vehicle","Secure and evacuate a prototype vehicle."],
+  ["P035","Recovery","Extract HVT","Locate and evacuate designated personnel."],
+  ["P036","Recovery","Rescue hostages","Locate, secure and evacuate captured personnel."],
+  ["P037","Recovery","Rescue downed pilot","Locate and evacuate a stranded pilot."],
+  ["P038","Recovery","Recover stranded personnel","Locate and evacuate friendly personnel."],
+  ["P039","Recovery","Recover Lostech","Locate and extract recovered Star League technology."],
+  ["P040","Recovery","Recover battlefield salvage","Secure and extract designated battlefield wreckage."],
+  ["P041","Recovery","Recover research samples","Locate and extract scientific materials."],
+  ["P042","Recovery","Recover encrypted data","Locate and extract designated data storage equipment."],
+  ["P043","Recovery","Recover industrial machinery","Locate and extract designated heavy machinery."],
+  ["P044","Recovery","Recover stolen property","Locate and extract stolen employer assets."],
+  ["P045","Recovery","Competitive recovery","Recover an objective before a competing force can extract it."],
+  ["P046","Recovery","Recover multiple caches","Locate and extract a specified number of separate assets."],
+  ["P047","Defense","Defend industrial facility","Prevent destruction or capture of the facility."],
+  ["P048","Defense","Defend military installation","Prevent destruction or capture of the installation."],
+  ["P049","Defense","Defend fortified position","Retain control of a defensive position."],
+  ["P050","Defense","Defend civilian settlement","Protect designated civilian buildings."],
+  ["P051","Defense","Defend landing zone","Keep a landing zone available for friendly use."],
+  ["P052","Defense","Defend spaceport","Prevent enemy capture or destruction of spaceport facilities."],
+  ["P053","Defense","Defend convoy","Protect a moving friendly convoy."],
+  ["P054","Defense","Defend HVT","Prevent elimination or capture of designated personnel."],
+  ["P055","Defense","Defend supply depot","Preserve designated supply assets."],
+  ["P056","Defense","Defend infrastructure","Preserve designated bridges, generators or communications facilities."],
+  ["P057","Defense","Defend repair operation","Protect friendly repair or engineering personnel."],
+  ["P058","Defense","Hold until relieved","Maintain control until friendly reinforcements arrive."],
+  ["P059","Defense","Delay enemy advance","Prevent enemy forces from reaching a designated area before a deadline."],
+  ["P060","Defense","Prevent breakthrough","Prevent enemy units from exiting through a designated map edge."],
+  ["P061","Defense","Defend multiple locations","Retain control of a specified number of objective locations."],
+  ["P062","Defense","Protect evacuation","Prevent enemy interference with an ongoing evacuation."],
+  ["P063","Escort","Escort supply convoy","Deliver designated supply vehicles to their destination."],
+  ["P064","Escort","Escort military convoy","Deliver designated military vehicles to their destination."],
+  ["P065","Escort","Escort civilian convoy","Deliver designated civilian vehicles to safety."],
+  ["P066","Escort","Escort HVT","Deliver designated personnel to their destination."],
+  ["P067","Escort","Escort engineering team","Deliver engineers to a designated location."],
+  ["P068","Escort","Deliver supplies","Transport designated supplies to a friendly position."],
+  ["P069","Escort","Deliver reinforcements","Transport friendly personnel to a designated location."],
+  ["P070","Escort","Break through enemy lines","Exit a specified portion of the friendly force through a designated edge."],
+  ["P071","Escort","Fighting withdrawal","Withdraw a specified portion of the friendly force successfully."],
+  ["P072","Escort","Evacuate installation","Evacuate personnel or equipment from a threatened facility."],
+  ["P073","Escort","Relieve besieged position","Reach and secure an isolated friendly position."],
+  ["P074","Escort","Establish supply corridor","Secure a route between designated locations."],
+  ["P075","Escort","Transport sensitive cargo","Deliver valuable or fragile cargo intact."],
+  ["P076","Reconnaissance","Reconnaissance in force","Identify designated enemy forces and withdraw."],
+  ["P077","Reconnaissance","Locate enemy headquarters","Discover a concealed command facility."],
+  ["P078","Reconnaissance","Locate hidden installation","Identify a concealed enemy facility."],
+  ["P079","Reconnaissance","Survey defensive positions","Identify designated enemy emplacements."],
+  ["P080","Reconnaissance","Locate enemy reserves","Discover designated concealed enemy units."],
+  ["P081","Reconnaissance","Reconnoiter multiple sites","Investigate a specified number of potential objective locations."],
+  ["P082","Reconnaissance","Identify enemy technology","Identify designated enemy equipment or experimental units."],
+  ["P083","Reconnaissance","Investigate abandoned facility","Determine what is present at a designated installation."],
+  ["P084","Reconnaissance","Locate missing convoy","Discover the location and condition of a missing convoy."],
+  ["P085","Reconnaissance","Verify intelligence","Confirm or disprove supplied intelligence and withdraw."],
+  ["P086","Reconnaissance","Establish observation position","Reach and maintain a designated observation position."],
+  ["P087","Interdiction","Ambush supply convoy","Destroy or capture designated enemy supply vehicles."],
+  ["P088","Interdiction","Intercept HVT","Prevent designated personnel from escaping."],
+  ["P089","Interdiction","Intercept military convoy","Prevent designated military assets from reaching their destination."],
+  ["P090","Interdiction","Prevent enemy evacuation","Prevent enemy personnel or assets from escaping."],
+  ["P091","Interdiction","Disrupt reinforcement route","Prevent designated reinforcements from reaching their destination."],
+  ["P092","Interdiction","Sever supply lines","Destroy or capture designated logistics assets."],
+  ["P093","Interdiction","Diversionary assault","Occupy enemy forces for a specified duration."],
+  ["P094","Interdiction","Disrupt enemy repair operations","Destroy or drive off enemy repair assets."],
+  ["P095","Interdiction","Deny landing zone","Prevent enemy use of a designated landing area."],
+  ["P096","Interdiction","Deny strategic terrain","Prevent enemy occupation of designated locations."],
+  ["P097","Interdiction","Intercept stolen prototype","Recover a prototype before enemy forces can evacuate it."],
+  ["P098","Interdiction","Prevent demolition","Stop enemy forces from destroying designated infrastructure."],
+  ["P099","Interdiction","Sabotage facility","Disable a designated installation without necessarily destroying it."],
+  ["P100","Interdiction","Force premature evacuation","Compel enemy personnel to abandon a designated installation."],
+  ["S001","Combat","Eliminate enemy commander","Destroy or capture the enemy command unit."],
+  ["S002","Combat","Eliminate assault unit","Destroy a designated enemy assault unit."],
+  ["S003","Combat","Eliminate heavy unit","Destroy a designated enemy heavy unit."],
+  ["S004","Combat","Eliminate reconnaissance unit","Destroy designated enemy scouting assets."],
+  ["S005","Combat","Eliminate fire support","Destroy designated indirect-fire assets."],
+  ["S006","Combat","Eliminate enemy artillery","Neutralize designated artillery assets."],
+  ["S007","Combat","Eliminate enemy armor","Destroy a specified number of combat vehicles."],
+  ["S008","Combat","Eliminate enemy air support","Neutralize designated enemy air assets."],
+  ["S009","Combat","Destroy defensive emplacements","Destroy a specified number of turrets or bunkers."],
+  ["S010","Combat","Inflict additional casualties","Destroy a specified percentage of the opposing force."],
+  ["S011","Combat","Prevent enemy retreat","Prevent designated enemy units from escaping."],
+  ["S012","Combat","Force enemy surrender","Obtain the surrender of designated enemy units."],
+  ["S013","Combat","Prevent enemy reinforcement","Destroy or intercept designated reinforcement units."],
+  ["S014","Combat","Capture enemy pilot","Capture a designated enemy pilot or ejected crew member."],
+  ["S015","Combat","Destroy enemy transport","Neutralize designated enemy transport vehicles."],
+  ["S016","Intelligence and recovery","Recover secondary intelligence","Locate and extract additional intelligence."],
+  ["S017","Intelligence and recovery","Recover enemy battle plans","Retrieve enemy operational documents."],
+  ["S018","Intelligence and recovery","Recover encryption equipment","Extract designated communications equipment."],
+  ["S019","Intelligence and recovery","Recover prototype component","Extract an experimental component."],
+  ["S020","Intelligence and recovery","Recover research records","Secure designated scientific records."],
+  ["S021","Intelligence and recovery","Recover enemy identification records","Retrieve enemy personnel or unit records."],
+  ["S022","Intelligence and recovery","Recover supply manifests","Secure enemy logistics documentation."],
+  ["S023","Intelligence and recovery","Recover navigation data","Extract designated navigation records."],
+  ["S024","Intelligence and recovery","Recover valuable cargo","Secure additional material assets."],
+  ["S025","Intelligence and recovery","Recover ammunition cache","Secure designated ammunition supplies."],
+  ["S026","Intelligence and recovery","Recover medical supplies","Secure designated medical equipment."],
+  ["S027","Intelligence and recovery","Recover spare parts","Secure designated repair components."],
+  ["S028","Intelligence and recovery","Recover Lostech component","Locate and extract a valuable technological component."],
+  ["S029","Intelligence and recovery","Recover disabled vehicle","Secure designated disabled equipment."],
+  ["S030","Intelligence and recovery","Recover disabled BattleMech","Secure designated BattleMech salvage."],
+  ["S031","Intelligence and recovery","Rescue additional personnel","Locate and evacuate additional friendly personnel."],
+  ["S032","Intelligence and recovery","Rescue civilian personnel","Locate and evacuate designated civilians."],
+  ["S033","Intelligence and recovery","Capture intelligence officer","Locate and capture an enemy intelligence officer."],
+  ["S034","Intelligence and recovery","Investigate all suspected locations","Search every designated intelligence marker."],
+  ["S035","Intelligence and recovery","Identify enemy technology","Identify a designated enemy technological asset."],
+  ["S036","Destruction","Destroy communications tower","Eliminate a designated communications structure."],
+  ["S037","Destruction","Destroy secondary facility","Destroy an additional designated building."],
+  ["S038","Destruction","Destroy ammunition depot","Destroy designated enemy ammunition supplies."],
+  ["S039","Destruction","Destroy fuel depot","Destroy designated enemy fuel supplies."],
+  ["S040","Destruction","Destroy repair facility","Eliminate designated enemy repair infrastructure."],
+  ["S041","Destruction","Destroy power generator","Eliminate designated power infrastructure."],
+  ["S042","Destruction","Destroy radar installation","Destroy designated detection infrastructure."],
+  ["S043","Destruction","Destroy anti-aircraft emplacement","Neutralize designated air defenses."],
+  ["S044","Destruction","Destroy bridge","Destroy a designated crossing."],
+  ["S045","Destruction","Destroy enemy supplies","Eliminate designated logistics assets."],
+  ["S046","Destruction","Disable security infrastructure","Disable designated security installations."],
+  ["S047","Destruction","Destroy enemy records","Prevent recovery of designated records by enemy forces."],
+  ["S048","Destruction","Deny enemy salvage","Prevent recovery of designated enemy equipment."],
+  ["S049","Destruction","Disable secondary installation","Disable a designated facility."],
+  ["S050","Destruction","Disrupt enemy communications","Eliminate designated communications assets."],
+  ["S051","Preservation","Preserve civilian buildings","Avoid destruction of designated civilian structures."],
+  ["S052","Preservation","Preserve industrial infrastructure","Keep designated industrial buildings intact."],
+  ["S053","Preservation","Preserve military infrastructure","Keep designated military buildings intact."],
+  ["S054","Preservation","Preserve bridge","Keep a designated bridge intact."],
+  ["S055","Preservation","Preserve power infrastructure","Keep designated power facilities intact."],
+  ["S056","Preservation","Preserve communications infrastructure","Keep designated communications facilities intact."],
+  ["S057","Preservation","Protect employer-provided vehicle","Return a designated employer-provided vehicle intact."],
+  ["S058","Preservation","Protect employer-provided equipment","Preserve designated mission equipment."],
+  ["S059","Preservation","Protect friendly infantry","Prevent destruction of designated friendly infantry units."],
+  ["S060","Preservation","Protect friendly battle armor","Prevent destruction of designated friendly BA units."],
+  ["S061","Preservation","Protect engineering personnel","Prevent loss of designated engineering units."],
+  ["S062","Preservation","Protect additional HVT","Prevent loss or capture of additional personnel."],
+  ["S063","Preservation","Minimize collateral damage","Remain below a specified collateral damage threshold."],
+  ["S064","Preservation","Preserve captured equipment","Recover designated enemy equipment in operational condition."],
+  ["S065","Preservation","Preserve prototype condition","Recover a prototype without significant damage."],
+  ["S066","Territorial","Secure high ground","Control a designated elevated position."],
+  ["S067","Territorial","Secure crossroads","Control a designated road junction."],
+  ["S068","Territorial","Secure secondary landing zone","Control an additional landing area."],
+  ["S069","Territorial","Secure extraction route","Maintain control of a designated withdrawal route."],
+  ["S070","Territorial","Secure secondary facility","Capture an additional designated building."],
+  ["S071","Territorial","Secure bridge","Control a designated crossing."],
+  ["S072","Territorial","Secure observation position","Occupy a designated observation location."],
+  ["S073","Territorial","Clear enemy positions","Remove enemy units from a designated area."],
+  ["S074","Territorial","Hold forward position","Retain control of a designated position until mission completion."],
+  ["S075","Territorial","Deny enemy access","Prevent enemy occupation of a designated area."],
+  ["S076","Territorial","Secure multiple objectives","Control a specified number of additional locations."],
+  ["S077","Territorial","Locate hidden emplacements","Discover concealed enemy defenses."],
+  ["S078","Territorial","Identify minefields","Discover designated enemy minefield locations."],
+  ["S079","Territorial","Establish defensive perimeter","Secure designated positions around a friendly asset."],
+  ["S080","Territorial","Reconnoiter enemy approach","Investigate designated enemy approach routes."],
+  ["S081","Performance","Complete mission rapidly","Complete the primary objective within a specified number of turns."],
+  ["S082","Performance","No friendly units destroyed","Complete the mission without losing a deployed unit."],
+  ["S083","Performance","No friendly personnel lost","Complete the mission without personnel fatalities."],
+  ["S084","Performance","No BattleMechs destroyed","Complete the mission without losing a BattleMech."],
+  ["S085","Performance","No combat vehicles destroyed","Complete the mission without losing a combat vehicle."],
+  ["S086","Performance","Limited friendly losses","Remain below a specified friendly loss threshold."],
+  ["S087","Performance","Complete full extraction","Successfully withdraw all designated friendly units."],
+  ["S088","Performance","Preserve support assets","Prevent destruction of friendly BSP support units."],
+  ["S089","Performance","Capture rather than destroy","Obtain designated enemy assets intact."],
+  ["S090","Performance","Complete before reinforcements","Complete the objective before enemy reinforcements arrive."],
+  ["S091","Performance","Avoid civilian casualties","Prevent civilian fatalities."],
+  ["S092","Performance","Extract all recoverable assets","Evacuate every designated recoverable objective."],
+  ["S093","Performance","Prevent friendly capture","Prevent friendly personnel from becoming prisoners."],
+  ["S094","Performance","Recover friendly casualties","Evacuate designated wounded personnel."],
+  ["S095","Performance","Maintain operational readiness","Complete the mission with a specified portion of the force operational."]
+ ];
+ const fields=[
+  ["Objective quantity","1–10",null],
+  ["Potential objective locations","1–10",null],
+  ["Actual objective locations","1–5",null],
+  ["Objective visibility","Known, suspected, concealed",["Known","Suspected","Concealed"]],
+  ["Objective mobility","Stationary, moving, attempting evacuation",["Stationary","Moving","Attempting evacuation"]],
+  ["Target affiliation","Friendly, hostile, neutral",["Friendly","Hostile","Neutral"]],
+  ["Target type","Building, personnel, vehicle, BattleMech, cargo, intelligence, emplacement",["Building","Bridge","Personnel","Vehicle","BattleMech","Cargo","Intelligence","Emplacement"]],
+  ["Building size","Small, medium, large",["Small","Medium","Large"]],
+  ["Building type","Civilian, industrial, military, hardened military",["Civilian","Industrial","Military","Hardened military"]],
+  ["Building condition","Intact, damaged, abandoned",["Intact","Damaged","Abandoned"]],
+  ["Recovery method","None, personnel transport, cargo transport, infantry, BA, BattleMech hands",["None","Personnel transport","Cargo transport","Infantry","BA","BattleMech hands"]],
+  ["Equipment supplied","None, APC, transport, engineering vehicle, other",["None","APC","Transport","Engineering vehicle","Other"]],
+  ["Detection range","Standard units: 2 hexes; BAP: 4 hexes",["Standard units: 2 hexes; BAP: 4 hexes"]],
+  ["Extraction required","Yes, no",["Yes","No"]],
+  ["Extraction location","Friendly edge, designated edge, landing zone, specific location",["Friendly edge","Designated edge","Landing zone","Specific location"]],
+  ["Time limit","None or specified turns",null],
+  ["Reinforcement arrival","None or specified turn",null],
+  ["Minimum completion","All, specific quantity, percentage",null],
+  ["Collateral restrictions","None, designated structures, civilians, all infrastructure",["None","Designated structures","Civilians","All infrastructure"]],
+  ["Enemy objective knowledge","None, partial, complete",["None","Partial","Complete"]],
+  ["Friendly objective knowledge","None, partial, complete",["None","Partial","Complete"]],
+  ["Enemy competing objective","Yes, no",["Yes","No"]],
+  ["Reward type","SP, reputation, salvage, equipment, intelligence",["SP","Reputation","Salvage","Equipment","Intelligence"]],
+  ["Objective disclosure","Public, hidden until discovered, hidden until triggered",["Public","Hidden until discovered","Hidden until triggered"]],
+  ["Marker type","None, intelligence, recoverable asset, target location",["None","Intelligence","Recoverable asset","Target location"]]
+ ];
+ const modifiers=[["Incomplete intelligence","Multiple suspected objective locations."],["False intelligence","Some suspected locations are empty or decoys."],["Enemy reinforcements","Additional hostile units arrive during the battle."],["Friendly reinforcements","Additional friendly units arrive during the battle."],["Competing mercenaries","A third party seeks the same objective."],["Enemy evacuation","The enemy is attempting to remove the objective."],["Prepared defenses","Enemy BSP turrets, bunkers or minefields are present."],["Off-map support","One or both forces have purchased artillery or air support."],["Limited deployment","Friendly deployment zones are restricted."],["Multiple approaches","Friendly units may deploy from multiple areas."],["Scattered deployment","Enemy units begin dispersed across the battlefield."],["Civilian presence","Civilian personnel or structures must be considered."],["Contested salvage","Salvage must be physically secured before withdrawal."],["Abandoned installation","Objective facilities are initially unoccupied."],["Damaged infrastructure","Buildings or equipment begin damaged."],["Hazardous cargo","Objective equipment must be protected from damage."],["Mission-provided equipment","Employer supplies necessary support equipment."],["Limited extraction","Only designated extraction points are available."],["Enemy alert","Defenders are prepared for the attack."],["Surprise attack","Defenders are initially dispersed or unprepared."],["Unknown enemy strength","Exact enemy composition is initially concealed."],["Adverse weather","Applicable existing environmental rules are used."],["Night operation","Applicable existing night combat rules are used."],["Restricted collateral damage","Certain assets must not be destroyed."],["Multiple enemy factions","More than one opposing force is present."]];
+ const maps=new Map(definitions.map(([id,category,title,condition])=>[id,{id,category,title,condition}]));
+ const primary=definitions.filter(([id])=>id.startsWith('P')).map(([id])=>maps.get(id));
+ const secondary=definitions.filter(([id])=>id.startsWith('S')).map(([id])=>maps.get(id));
+ const compatibility={
+  Assault:['Combat','Destruction','Intelligence and recovery','Performance'],
+  Capture:['Combat','Preservation','Intelligence and recovery','Territorial'],
+  Recovery:['Intelligence and recovery','Preservation','Territorial','Performance'],
+  Defense:['Combat','Preservation','Territorial','Performance'],
+  Escort:['Preservation','Combat','Intelligence and recovery','Performance'],
+  Reconnaissance:['Intelligence and recovery','Territorial','Preservation','Performance'],
+  Interdiction:['Combat','Destruction','Intelligence and recovery','Performance']
+ };
+ const categories=Object.keys(compatibility);
+ const statuses=['Pending','Achieved','Failed'];
+ const goals=[
+  [/bridge|crossing/i],[/power|generator/i],[/communi|radar/i],[/landing zone|spaceport/i],
+  [/civilian|settlement/i],[/industrial|factory/i],[/supply|fuel|ammunition|depot/i],
+  [/prototype/i],[/fortifi|turret|emplacement|bunker/i],[/artillery/i],[/military installation/i]
+ ].map(([match])=>match);
+ function categoryFor(contract,briefing){
+  const combined=(contract.action||'')+' '+briefing;
+  if(/escort|deliver|convoy duty|transport duty/i.test(combined))return 'Escort';
+  if(/recover|extract|rescue|salvage/i.test(combined))return 'Recovery';
+  if(/defen|garrison|protect|hold|security/i.test(combined))return 'Defense';
+  if(/recon|survey|scout|observation/i.test(combined))return 'Reconnaissance';
+  if(/interdict|ambush|intercept|sabotage|deny/i.test(combined))return 'Interdiction';
+  if(/capture|secure|occupation/i.test(combined))return 'Capture';
+  return 'Assault';
+ }
+ function candidates(goal){
+  const source=goal.title+' '+goal.condition;
+  const destructive=/\b(destroy|eliminate|demolish|disable|neutralize)\b/i.test(source);
+  const protective=/\b(preserve|protect|intact|prevent destruction|defend)\b/i.test(source);
+  return secondary.filter(row=>{
+   if(!compatibility[goal.category].includes(row.category))return false;
+   const target=row.title+' '+row.condition;
+   const same=goals.some(match=>match.test(source)&&match.test(target));
+   if(!same)return true;
+   if(destructive&&/preserve|protect|intact|rather than destroy/i.test(target))return false;
+   if(protective&&row.category==='Destruction')return false;
+   return true;
+  });
+ }
+ const pick=items=>items[Math.floor(Math.random()*items.length)];
+ const limited=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
+ function restoreGoal(raw,tier){
+  if(!raw||typeof raw!=='object')return null;
+  const rule=maps.get(raw.id);
+  if(raw.id!=='briefing'&&!rule?.id.startsWith(tier))return null;
+  if(raw.id==='briefing'&&tier!=='P')return null;
+  const title=limited(raw.title,160)||rule?.title;
+  const condition=limited(raw.condition,1500)||rule?.condition;
+  if(!title||!condition)return null;
+  return {id:raw.id,category:rule?.category||(categories.includes(raw.category)?raw.category:'Assault'),title,condition,
+   status:statuses.includes(raw.status)?raw.status:'Pending',
+   parameters:Object.fromEntries(fields.flatMap(([label])=>{
+    const value=limited(raw.parameters?.[label],180);return value?[[label,value]]:[];
+   })),notes:limited(raw.notes,1200)};
+ }
+ function restore(raw){
+  const main=restoreGoal(raw?.primary,'P');
+  if(!main)return undefined;
+  const extra=restoreGoal(raw.secondary,'S');
+  return {primary:main,secondary:extra&&candidates(main).some(row=>row.id===extra.id)?extra:null,
+   modifier:modifiers.some(([name])=>name===raw.modifier)?raw.modifier:''};
+ }
+ function generate(contract){
+  const briefing=String(contract.brief||'').match(/^Primary objective:\s*(.+)$/im)?.[1]||'';
+  const category=categoryFor(contract,briefing);
+  const goal=briefing?{id:'briefing',category,title:'Contract briefing objective',condition:briefing}:
+   pick(primary.filter(row=>row.category===category));
+  return restore({primary:goal,secondary:pick(candidates(goal))});
+ }
+ const byId=id=>maps.get(id);
+ return {fields,modifiers,primary,statuses,candidates,restore,generate,byId};
+})();

@@ -96,10 +96,49 @@ function signContract() {
  state.contract=contract;
  state.history.push({signedAt,startMonth:state.month,offerId,key,contract:{...contract},agreement,company:state.force.name||'',reputationUsed:budget?.used||0,
   exchanges:budget?.credits||0,steps:state.draft?{...state.draft.steps}:undefined,
-  offeredSteps:state.draft?{...state.draft.base}:undefined});
+  offeredSteps:state.draft?{...state.draft.base}:undefined,objectives:MissionObjectives.generate(contract)});
  active='history';save();render();
  BattlefieldSupport.bindContract(state.history.at(-1));
  notify('Contract signed and added to MSRB History.');
+}
+function missionGoal(entry,goal,tier,options){
+ const label=tier==='primary'?'Primary objective':'Optional secondary objective';
+ const parameters=goal?.parameters||{};
+ const id=goal?.id||'';
+ const choice=entry.resolution?'':'<label>Choose '+label.toLowerCase()+'<select data-mission-choice="'+tier+'">'+
+  (tier==='secondary'?'<option value="">None</option>':'')+
+  options.map(item=>'<option value="'+esc(item.id)+'"'+(id===item.id?' selected':'')+'>'+esc(item.category+' · '+item.title)+'</option>').join('')+'</select></label>';
+ if(!goal)return '<section><h4>'+label+'</h4>'+choice+'</section>';
+ const target=goal.title+' '+goal.condition+' '+(parameters['Target type']||'');
+ const kind=/bridge|crossing/i.test(target)?'Target Bridges':/buildings?|installation|industrial facility/i.test(target)?'Target Buildings':'';
+ const refs=kind?'<details><summary>'+kind+' cards</summary><div class="actions">'+BattlefieldSupport.objectiveCards(kind).map(card=>
+  '<button type="button" data-bsp-card="'+esc(card.id)+'">'+esc(card.name)+'</button>').join('')+'</div></details>':'';
+ const editor=entry.resolution?'':'<form data-mission-goal="'+tier+'"><div class="fields">'+
+  '<label>Completion condition<textarea name="condition" maxlength="1500" required>'+esc(goal.condition)+'</textarea></label>'+
+  '<label>Status<select name="status">'+MissionObjectives.statuses.map(value=>'<option'+(value===goal.status?' selected':'')+'>'+value+'</option>').join('')+'</select></label></div>'+
+  '<details><summary>Parameters and rewards</summary><div class="fields">'+MissionObjectives.fields.map(([name,hint,values])=>{
+   const value=parameters[name]||'';
+   const input=values?'<select name="'+esc(name)+'"><option value="">Unspecified</option>'+[...new Set([...(value?[value]:[]),...values])].map(option=>
+    '<option'+(value===option?' selected':'')+'>'+esc(option)+'</option>').join('')+'</select>':
+    '<input name="'+esc(name)+'" maxlength="180" value="'+esc(value)+'" placeholder="'+esc(hint)+'">';
+   return '<label>'+esc(name)+input+'</label>';
+  }).join('')+'</div><label>Notes or reward details<textarea name="notes" maxlength="1200">'+esc(goal.notes)+'</textarea></label></details>'+
+  '<button type="submit">Save '+tier+' objective</button></form>';
+ const summary=Object.entries(parameters).map(([name,value])=>'<li>'+esc(name)+' · '+esc(value)+'</li>').join('');
+ return '<section class="row"><h4>'+label+' · '+esc(goal.title)+'</h4><p>'+esc(goal.condition)+' · '+esc(goal.status)+'</p>'+
+  (summary?'<ul>'+summary+'</ul>':'')+(goal.notes?'<p>'+esc(goal.notes)+'</p>':'')+refs+choice+editor+'</section>';
+}
+function renderMissionObjectives(entry){
+ const mission=entry.objectives;
+ if(!mission)return entry===activeContract()?'<button type="button" data-action="generate-objectives">Generate mission objectives</button>':'';
+ const allPrimary=mission.primary.id==='briefing'?[mission.primary,...MissionObjectives.primary]:MissionObjectives.primary;
+ const modifier=MissionObjectives.modifiers.find(([name])=>name===mission.modifier);
+ return '<details open><summary>Mission objectives</summary>'+
+  missionGoal(entry,mission.primary,'primary',allPrimary)+
+  missionGoal(entry,mission.secondary,'secondary',MissionObjectives.candidates(mission.primary))+
+  (entry.resolution?'':'<label>Mission modifier<select data-mission-modifier><option value="">None</option>'+
+   MissionObjectives.modifiers.map(([name])=>'<option'+(name===mission.modifier?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>')+
+  (modifier?'<p>'+esc(modifier.join(' · '))+'</p>':'')+'</details>';
 }
 function renderHistory() {
  const money=(v,suffix)=>v==null||v===''?'':fmt.format(numeric(v))+suffix;
@@ -114,7 +153,7 @@ function renderHistory() {
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+(entry.resolution.month?' · Month '+entry.resolution.month:'')+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
     (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
-    (c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
+    renderMissionObjectives(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
   campaignTimePanel()+spActivityLog()+(list||'<p>Sign a contract from the Contract sheet to start the company’s history.</p>');
@@ -269,7 +308,10 @@ function openResolution() {
  resolvingContract=activeContract();
  if(!resolvingContract)return;
  const dialog=$('#resolveContract');
- dialog.querySelector('form[data-resolution]').reset();
+ const form=dialog.querySelector('form[data-resolution]');
+ form.reset();
+ const status=resolvingContract.objectives?.primary.status;
+ if(status==='Failed')form.elements.outcome.value='Failed';
  dialog.querySelector('[data-contract-name]').textContent=resolvingContract.contract.name+' · Month '+state.month;
  renderFinalization(resolvingContract);
  dialog.showModal();
@@ -411,7 +453,7 @@ function validated(source) {
      return {signedAt,offerId:typeof entry.offerId==='string'?entry.offerId.slice(0,60):undefined,
        contract,agreement:values(entry.agreement??{},'employment'),company:String(entry.company||'').slice(0,12000),
        startMonth:Number.isSafeInteger(start)&&start>0?start:1,
-        resolution,
+        resolution,objectives:MissionObjectives.restore(entry.objectives),
         deployedPilots:Array.isArray(entry.deployedPilots)?entry.deployedPilots.filter(id=>typeof id==='string').slice(0,1000):[],
         supportPlan:entry.supportPlan?BattlefieldSupport.restore({plan:entry.supportPlan}).plan:undefined,
         training:Array.isArray(entry.training)?entry.training.filter(row=>row&&(['gunnery','piloting'].includes(row.skill)||typeof row.ability==='string')).slice(0,1000).map(row=>({pilotId:String(row.pilotId||''),name:String(row.name||'').slice(0,120),skill:row.skill,ability:typeof row.ability==='string'?row.ability.slice(0,250):undefined,abilityId:typeof row.abilityId==='string'?row.abilityId.slice(0,100):undefined,before:numeric(row.before),after:numeric(row.after),cost:numeric(row.cost),deployed:row.deployed===true})):[],
@@ -736,6 +778,11 @@ $('#panel').addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button) return;
  const {action,group,index}=button.dataset;
+ if(action==='generate-objectives'){
+  const entry=activeContract();
+  if(entry&&!entry.objectives){entry.objectives=MissionObjectives.generate(entry.contract);save();render();}
+  return;
+ }
  if(action==='bsp-reference-sheet'){event.preventDefault();BattlefieldSupport.openReferenceSheet();return;}
  const row=state.roster[Number(index)];
  if(action==='add-pilot'){
@@ -797,6 +844,16 @@ $('#panel').addEventListener('click',event=>{
  if(action==='add') $('[data-group="'+group+'"][data-index="'+(state[group].length-1)+'"]')?.focus();
 });
 $('#panel').addEventListener('change',async event=>{
+ const {missionChoice}=event.target.dataset;
+ if(missionChoice||event.target.hasAttribute('data-mission-modifier')){
+  const entry=activeContract();
+  if(!entry?.objectives)return;
+  const next={...entry.objectives};
+  if(missionChoice)next[missionChoice]=MissionObjectives.byId(event.target.value)||
+   (missionChoice==='primary'?next.primary:null);
+  else next.modifier=event.target.value;
+  entry.objectives=MissionObjectives.restore(next);save();render();return;
+ }
  const {spaSetting,spaUnit}=event.target.dataset;
  if(spaSetting){state.spaRules[spaSetting]=spaSetting==='iron'?Number(event.target.value):event.target.checked;save();return;}
  if(spaUnit){const unit=state.roster.find(row=>row.id===spaUnit);if(unit){unit.spaPlatform=event.target.value;save();}return;}
@@ -916,6 +973,17 @@ function loadOffer(index) {
  BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});
 }
 $('#panel').addEventListener('submit',event=>{
+ const {missionGoal:tier}=event.target.dataset;
+ if(tier){
+  event.preventDefault();
+  const entry=activeContract();
+  if(!entry?.objectives?.[tier])return;
+  const data=new FormData(event.target);
+  const parameters=Object.fromEntries(MissionObjectives.fields.map(([name])=>[name,data.get(name)]));
+  const goal={...entry.objectives[tier],condition:data.get('condition'),status:data.get('status'),notes:data.get('notes'),parameters};
+  entry.objectives=MissionObjectives.restore({...entry.objectives,[tier]:goal});
+  save();render();document.querySelector('form[data-mission-goal="'+tier+'"] button')?.focus();return;
+ }
  if(event.target.id==='spTransactionForm'){
   event.preventDefault();
   const status=event.target.querySelector('[role="status"]');
