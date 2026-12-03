@@ -265,7 +265,29 @@ const ClassicRecordPDF=(()=>{
     const items=BattleTechSheetData.equipmentRows(data.items);
     const tracks=BattleTechSheetData.ammoTracks(data.items);
     const inventory=[...items.map(item=>({item})),...tracks.map(track=>({track}))];
-    const available=(layout.rows-1)*10.8;
+    const quirkText=data.quirks?.length?'Quirks: '+safeText(data.quirks.join(', ')):'';
+    const quirkFont=quirkText?await document.embedFont(lib.StandardFonts.HelveticaOblique):null;
+    let quirkSize=6,quirkLines=[];
+    function wrapQuirks(){
+      const lines=[];
+      let line='';
+      for(const word of quirkText.split(/\s+/)){
+        const next=line?line+' '+word:word;
+        if(line&&quirkFont.widthOfTextAtSize(next,quirkSize)>193){lines.push(line);line=word;}
+        else line=next;
+      }
+      if(line)lines.push(line);
+      return lines;
+    }
+    if(quirkFont){
+      quirkLines=wrapQuirks();
+      while(quirkLines.length>5&&quirkSize>4.5){quirkSize-=.25;quirkLines=wrapQuirks();}
+      if(quirkLines.length>5)quirkLines=[...quirkLines.slice(0,4),'Additional quirks in the design file'];
+    }
+    const quirkBottom=layout.bvY-15;
+    const quirkTop=quirkBottom-Math.max(0,quirkLines.length-1)*7.3;
+    const available=Math.min((layout.rows-1)*10.8,quirkLines.length?quirkTop-layout.rowsY-8:Infinity);
+    const normalRows=1+Math.floor(available/10.8);
     const maxRows=1+Math.floor(available/6.5);
     const display=inventory.slice(0,maxRows);
     if(inventory.length>maxRows){
@@ -278,7 +300,7 @@ const ClassicRecordPDF=(()=>{
     const spacing=Math.min(10.8,available/Math.max(1,display.length-1));
     const size=spacing>=9?6:5.2;
     display.forEach(({item,track,note},index)=>{
-      const row=track&&display.length<=layout.rows?layout.rows-tracks.length+index-items.length:index;
+      const row=track&&display.length<=normalRows?normalRows-tracks.length+index-items.length:index;
       const y=layout.rowsY+row*spacing;
       if(item){
         const destroyed=tracked('weapons',item.id,item.quantity);
@@ -309,6 +331,7 @@ const ClassicRecordPDF=(()=>{
         }
       }else put(44,y,note,193,size);
     });
+    quirkLines.forEach((line,index)=>page.drawText(line,{x:44,y:page.getHeight()-quirkTop-index*7.3,font:quirkFont,size:quirkSize,color}));
     for(const slot of data.criticals){
       const target=layout.critical?.[slot.code];
       const preprinted=slot.code==='HD'?slot.slot!==3:slot.code==='CT'?slot.slot<9:
