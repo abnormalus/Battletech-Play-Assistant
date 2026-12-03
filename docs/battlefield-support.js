@@ -551,5 +551,8 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    refresh();show(openCard,openEntry);
   });
  }
- return {fresh,restore,render,listen,beginOffer,bindContract,campaignMonth,participation,openReferenceSheet};
+ function exportAssetIds(){
+  return supportCatalog.filter(card=>!card.printOnly).map(card=>card.id+' = '+card.name+(card.costs?' ('+card.costs.join('/')+' BSP)':''));
+ }
+ return {fresh,restore,render,listen,beginOffer,bindContract,campaignMonth,participation,openReferenceSheet,exportAssetIds};
 })();

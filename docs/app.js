@@ -1139,15 +1139,18 @@ $('#companyUnlink').addEventListener('click',()=>{
  if(!confirm('Unlink this local company? A later Save creates a separate file.'))return;
  detachCompany();delete syncConfig.pendingPath;storeSyncConfig();syncStatus('Local company unlinked.');
 });
+function xmlDocumentation(){
+ return {documented:true,bsp:BattlefieldSupport.exportAssetIds(),spa:SpecialPilotAbilities.catalog.map(ability=>ability.id+' = '+ability.name)};
+}
 $('#companyXmlExport').addEventListener('click',()=>{
- try {downloadFile('mercenaries-company.xml','application/xml',CompanyXML.write(state));}
+ try {downloadFile('mercenaries-company.xml','application/xml',CompanyXML.write(state,xmlDocumentation()));}
  catch(error){syncStatus(error.message);}
 });
 $('#companyPrevious').addEventListener('click',()=>{
  try {
   const previous=localStorage.getItem(previousCompanyKey);
   if(!previous)throw Error('No previous local company is available.');
-  downloadFile('previous-mercenary-company.xml','application/xml',CompanyXML.write(validated(JSON.parse(previous))));
+  downloadFile('previous-mercenary-company.xml','application/xml',CompanyXML.write(validated(JSON.parse(previous)),xmlDocumentation()));
  }catch(error){syncStatus(error.message);}
 });
 $('#companyXmlImport').addEventListener('change',async event=>{
