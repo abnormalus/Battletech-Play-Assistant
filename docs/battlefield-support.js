@@ -203,18 +203,28 @@ const catalog=[...aerospaceDefenseAssets,...antiAircraftAssets,...targetBuilding
   if(!dialog.open)dialog.showModal();
   previewDeployment();
  }
+ function deployedMilitia(){
+  const current=plan();
+  const signed=activeContract();
+  const terms=signed?.signedAt===current?.id?signed?.contract:state.draft?.id===current?.id?state.contract:null;
+  return ContractBoard.militiaPlan(terms);
+ }
  function readDeployment(form){
   const fields=new FormData(form);
   const scale=Math.max(1,Math.min(100,Math.floor(Number(fields.get('scale'))||1)));
   const set=new Set(fields.getAll('unit'));
   const units=deploymentUnits().filter(unit=>set.has(unit.id));
-  const deployed=units.reduce((sum,unit)=>sum+unit.bv,0);
-  return {scale,units,deployed,...limits(scale,deployed)};
+  const companyBV=units.reduce((sum,unit)=>sum+unit.bv,0);
+  const militia=deployedMilitia();
+  const militiaBV=militia?30*scale*militia.share:0;
+  const deployed=companyBV+militiaBV;
+  return {scale,units,deployed,companyBV,militia,militiaBV,...limits(scale,deployed)};
  }
  function previewDeployment(){
   const form=$('#bsp-deployment-form');
   const summary=readDeployment(form);
-  $('#bsp-deployment-summary').textContent=money(summary.deployed)+' / '+money(summary.maxBV)+' BV deployed · '+summary.base+' base + '+summary.bonus+' converted = '+summary.allowance+' BSP';
+  $('#bsp-deployment-summary').textContent=(summary.militia?money(summary.companyBV)+' / '+money(summary.maxBV-summary.militiaBV)+
+   ' company BV · '+money(summary.militiaBV)+' BV reserved for '+summary.militia.units.length+' militia ’Mechs · ':'')+money(summary.deployed)+' / '+money(summary.maxBV)+' BV deployed · '+summary.base+' base + '+summary.bonus+' converted = '+summary.allowance+' BSP';
  }
  function beginOffer(offer){
   if(plan()?.id!==offer.id){
@@ -735,6 +745,7 @@ const catalog=[...aerospaceDefenseAssets,...antiAircraftAssets,...targetBuilding
    if(event.target.id==='bsp-deployment-form'){
     event.preventDefault();
     const result=readDeployment(event.target);
+    if(result.militia&&result.scale<result.militia.units.length){$('#bsp-deployment-summary').textContent='Choose a scale of at least '+result.militia.units.length+' for this militia detachment.';return;}
     if(result.deployed>result.maxBV){$('#bsp-deployment-summary').textContent='Deployment exceeds '+money(result.maxBV)+' BV.';return;}
     Object.assign(selected(),{scale:result.scale,units:result.units.map(unit=>unit.id),pilots:result.units.map(unit=>unit.pilot?.id).filter(Boolean),deployed:result.deployed,budget:result.allowance,confirmed:true});
     $('#bsp-deployment').close();active='bsp';save();renderCampaign();
