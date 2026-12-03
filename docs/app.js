@@ -164,10 +164,17 @@ function renderMissionTwist(entry){
    const bonus=active&&event.revealed&&event.createsSecondaryObjective&&entry.objectives&&entry.objectives.secondaries.length<5&&
     !entry.objectives.secondaries.some(goal=>goal.id==='twist-'+event.id);
    const follow=event.revealed&&event.followUpContract&&entry.resolution;
+   const choices=event.revealed&&event.choices?'<ul>'+event.choices.map(([label,consequence])=>
+    '<li><strong>'+esc(label)+'</strong> · '+esc(consequence)+'</li>').join('')+'</ul>':'';
+   const record=active&&choices?'<form data-dilemma-decision="'+esc(event.id)+'"><label>Company decision<select name="choice" required>'+
+    '<option value="">Choose a response</option>'+event.choices.map(([label])=>'<option'+(label===event.decision?.choice?' selected':'')+'>'+esc(label)+'</option>').join('')+
+    '</select></label><label>Campaign consequences<textarea name="notes" maxlength="1200">'+esc(event.decision?.notes||'')+
+    '</textarea></label><button type="submit">Record decision</button></form>':
+    event.decision?'<p><strong>Company decision</strong> · '+esc(event.decision.choice)+(event.decision.notes?' · '+esc(event.decision.notes):'')+'</p>':'';
    return '<section class="row"><h5>'+esc(event.id+' · '+event.title)+'</h5>'+
     '<p>'+esc(event.polarity+' · '+event.severity)+'</p><p>'+esc(event.playerRevealText)+'</p>'+
     '<p><strong>Suggested reveal condition</strong> · '+esc(event.trigger)+' · '+esc(event.condition)+'</p>'+
-    '<p><strong>GM preparation</strong> · '+esc(event.gmInstructions)+'</p>'+
+    '<p><strong>GM preparation</strong> · '+esc(event.gmInstructions)+'</p>'+choices+record+
     (active&&!event.revealed?'<button type="button" data-action="reveal-twist" data-twist-id="'+esc(event.id)+'">Reveal to players</button>':'')+
     (bonus?'<button type="button" data-action="twist-bonus" data-twist-id="'+esc(event.id)+'">Add as optional objective</button>':'')+
     (follow?'<p><strong>Follow-up lead</strong> · '+esc(event.followUpContract.name)+'</p>'+
@@ -1064,6 +1071,17 @@ function loadOffer(index) {
  BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});
 }
 $('#panel').addEventListener('submit',event=>{
+ const dilemma=event.target.dataset.dilemmaDecision;
+ if(dilemma){
+  event.preventDefault();
+  const entry=activeContract();
+  if(!entry?.twist?.revealed.includes(dilemma))return;
+  const twist=entry.twist;
+  const data=new FormData(event.target);
+  const next=MissionObjectives.restoreTwist({...twist,decisions:{...twist.decisions,[dilemma]:{choice:data.get('choice'),notes:data.get('notes')}}});
+  if(!next?.decisions[dilemma])return;
+  entry.twist=next;save();render();focusMissionTwist(entry);return;
+ }
  const {missionGoal:tier}=event.target.dataset;
  if(tier){
   event.preventDefault();

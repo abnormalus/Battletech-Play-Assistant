@@ -410,7 +410,47 @@ const MissionObjectives=(()=>{
   ["T097","Additional transport","A usable transport becomes available."],
   ["T098","Valuable supply cache","Supplies can be recovered for additional SP."],
   ["T099","Strategic discovery","Intelligence identifies another valuable installation."],
-  ["T100","Employer recommendation","Mission success creates a new employer relationship or contract opportunity."]
+  ["T100","Employer recommendation","Mission success creates a new employer relationship or contract opportunity."],
+  ["T101","Frozen escrow","The MRBC escrow account is frozen. The employer cannot pay."],
+  ["T102","Government collapse","The government employing the company ceases to function."],
+  ["T103","Employer bankruptcy","The employer runs out of money but still desperately needs assistance."],
+  ["T104","A promise kept","The employer is killed, leaving the mercenaries with an unfulfilled promise."],
+  ["T105","Mercy mission","Civilians request protection but have nothing to offer in payment."],
+  ["T106","Last transport out","Friendly personnel and civilians need protection during the final evacuation."],
+  ["T107","Blood money","The employer offers an enormous bonus for an ethically questionable objective."],
+  ["T108","Better offer","The opposition offers more than the original contract to switch sides."],
+  ["T109","Paid to walk away","The opposition offers payment to withdraw without completing the contract."],
+  ["T110","Employer betrayal","The employer turns against the mercenaries after their objective is completed."],
+  ["T111","Disposable assets","The employer knowingly sent the mercenaries on an expendable mission."],
+  ["T112","Political scapegoat","The company discovers it is being blamed for actions committed by its employer."],
+  ["T113","False flag","The apparent identity of the opposing force was deliberately misrepresented."],
+  ["T114","Innocent target","A supposed military target turns out to be a civilian installation."],
+  ["T115","Desperate defenders","The enemy is defending its own community rather than pursuing military conquest."],
+  ["T116","Friendly fire orders","The employer demands the destruction of former allied forces."],
+  ["T117","Abandoned allies","The employer orders withdrawal while allied personnel remain trapped."],
+  ["T118","Honor versus profit","Honoring an existing commitment means forfeiting a lucrative opportunity."],
+  ["T119","Conflicting contracts","Two legitimate employers have issued incompatible contracts."],
+  ["T120","Change of government","A new government refuses to recognize the original contract."],
+  ["T121","Political assassination","The alleged military commander is actually a political reformer."],
+  ["T122","Prisoner dilemma","The employer demands prisoners whom the mercenaries have reason to protect."],
+  ["T123","Unexpected atrocity","The company discovers evidence of misconduct by its employer."],
+  ["T124","Enemy humanitarian request","An opposing commander requests assistance evacuating civilians."],
+  ["T125","Honorable adversary","An enemy commander offers a mutually beneficial negotiated settlement."],
+  ["T126","Former comrades","The opposing force includes pilots previously allied with the company."],
+  ["T127","Personal connection","The objective involves someone connected to a company member."],
+  ["T128","Debt of honor","A former ally requests assistance without being able to pay."],
+  ["T129","Unpaid garrison","Enemy defenders have not been paid and are willing to negotiate."],
+  ["T130","Payment in kind","The employer offers equipment, property or supplies instead of SP."],
+  ["T131","Local benefactor","A third party offers to finance an otherwise unpaid humanitarian mission."],
+  ["T132","Community gratitude","Local residents offer supplies, repairs or recruits after receiving assistance."],
+  ["T133","Unexpected inheritance","A deceased employer transfers assets to the company in recognition of its service."],
+  ["T134","Contractual loophole","The company discovers it is legally entitled to withdraw without penalty."],
+  ["T135","Employer ransom","The individual authorizing payment has been captured."],
+  ["T136","Corporate power struggle","Rival executives issue competing instructions."],
+  ["T137","Mutiny","The employer's own military forces rebel against its leadership."],
+  ["T138","Peace agreement","A ceasefire is announced while the company is still engaged in its contract."],
+  ["T139","Dangerous evidence","Recovered intelligence implicates the employer in serious wrongdoing."],
+  ["T140","Keeping your word","Completing the original objective is no longer financially advantageous, but remains possible."]
  ];
  const triggers=[
   ["Deployment","During initial battlefield setup."],
@@ -429,12 +469,12 @@ const MissionObjectives=(()=>{
   ["Mission completion","During post-battle recovery or debriefing."],
   ["Designated location investigated","When the GM-designated objective marker is investigated."]
  ];
- const twistTypes=['No twist','Minor complication','Major complication','Unexpected opportunity','Mixed opportunity and complication'];
+ const twistTypes=['No twist','Minor complication','Major complication','Unexpected opportunity','Mixed opportunity and complication','Narrative or moral dilemma'];
  const majorTwists=new Set([2,3,5,6,8,9,10,12,14,16,19,20,21,22,26,30,32,39,41,42,44,45,49,56,57,58,61,66,67,68,71,73,76,79,81,83,85]);
  const opportunities=new Set([4,18,24,25,28,29,36,38,46,47,50,51,63,64,65,70,77,80,82]);
  const intelligenceQuality={Excellent:.05,Good:.10,Average:.20,Poor:.35,Unreliable:.50,Unknown:.30};
  const rankOf=id=>Number(id.slice(1));
- const twistRank=id=>{const rank=rankOf(id);return rank>=86||opportunities.has(rank)?3:majorTwists.has(rank)?2:1;};
+ const twistRank=id=>{const rank=rankOf(id);return rank>=101?5:rank>=86||opportunities.has(rank)?3:majorTwists.has(rank)?2:1;};
  const ruleGroups=[
   {ids:[1,5,13,17,23],requiredTags:['search'],possibleTriggers:['First objective investigated','Objective discovered']},
   {ids:[16,21],requiredTags:['personnel','extraction'],possibleTriggers:['Objective discovered','Extraction begins']},
@@ -453,16 +493,58 @@ const MissionObjectives=(()=>{
   {ids:[89,99],followUpContract:{name:'Prototype recovery lead',action:'Recovery',objective:'Locate and recover the technology identified in the intelligence cache.'}},
   {ids:[100],followUpContract:{name:'Employer referral',action:'Reconnaissance',objective:'Scout the installation identified by the new employer and report its defenses.'}}
  ];
+ const narrativeChoices={
+  finance:[
+   ['Complete the contract','Accept the financial loss and consider goodwill, reputation, or future employment.'],
+   ['Negotiate payment in kind','Agree on salvage, equipment, or supplies through the existing settlement.'],
+   ['Withdraw or obtain a formal release','Keep resources in reserve and record any contractual consequences.']],
+  humanitarian:[
+   ['Protect or evacuate the people at risk','Consider allied support, future access to local facilities, or new recruits.'],
+   ['Negotiate help or an alternative route','Agree on safe passage, employer assistance, or third-party support.'],
+   ['Continue the original mission','Record the decision and any effects on local goodwill.']],
+  offers:[
+   ['Honor the original contract','Consider goodwill with the original employer and forgo the competing payment.'],
+   ['Accept the alternative offer','Record agreed payment and any damage to employer relations.'],
+   ['Negotiate a compromise','Agree on a limited objective, ceasefire, or release before changing terms.']],
+  misconduct:[
+   ['Refuse the revised order','Record lost payment or employer standing and any resulting alliances.'],
+   ['Expose or preserve the evidence','Consider future contracts, political allies, and employer retaliation.'],
+   ['Negotiate a different objective','Give players a viable alternative and record any revised pay or terms.']],
+  relations:[
+   ['Honor the agreement or relationship','Consider reputation, alliance, recruit, or future contract consequences.'],
+   ['Negotiate a new agreement','Record the revised terms, payment, or support.'],
+   ['Decline and keep the original assignment','Record the choice and any effect it has on future relations.']]
+ };
+ function dilemmaChoices(number){
+  if(number===102)return [
+   ['Withdraw after securing a formal release','Preserve company resources. The original payment may remain frozen.'],
+   ['Complete the original evacuation','Consider reputation and goodwill even if payment is unavailable.'],
+   ['Negotiate alternative compensation','Settle in equipment, supplies, or other assets instead of SP.'],
+   ['Expand the evacuation','Protect additional civilians at greater risk and expense.']
+  ];
+  if([101,103,120,130,133,134,135].includes(number))return narrativeChoices.finance;
+  if([105,106,114,115,117,122,124,128,131,132].includes(number))return narrativeChoices.humanitarian;
+  if([107,108,109,118,119,125,129,138,140].includes(number))return narrativeChoices.offers;
+  if([110,111,112,113,116,121,123,136,137,139].includes(number))return narrativeChoices.misconduct;
+  return narrativeChoices.relations;
+ }
  const twistMetadata=new Map(twistTable.map(([id,title,playerRevealText])=>{
   const number=rankOf(id),rank=twistRank(id);
-  const meta={id,title,weight:number===67||number===66?1:2,polarity:rank===3?'opportunity':'complication',
-   severity:rank===2?'major':rank===3?'moderate':'minor',requiredTags:[],excludedTags:[],
+  const meta={id,title,weight:number===67||number===66?1:2,polarity:rank===5?'neutral':rank===3?'opportunity':'complication',
+   severity:rank===2||rank===5?'major':rank===3?'moderate':'minor',requiredTags:[],excludedTags:[],
    possibleTriggers:['Deployment','First contact','Designated turn'],
    requiresAdditionalOPFOR:false,requiresAdditionalBSP:false,changesPrimaryObjective:false,createsSecondaryObjective:false,
    followUpContract:null,playerRevealText,gmInstructions:''};
   for(const {ids,...rules} of ruleGroups)if(ids.includes(number))Object.assign(meta,rules);
   if(number===89||number===99)meta.possibleTriggers=['Designated location investigated','Objective recovered','Mission completion'];
   if(number===100)meta.possibleTriggers=['Mission completion'];
+  if(rank===5){
+   meta.choices=dilemmaChoices(number);
+   meta.possibleTriggers=[104,110,112,132,133].includes(number)?['Mission completion']:
+    [102,114,121,122,127,135,139].includes(number)?['Objective discovered','Designated turn']:['First contact','Designated turn'];
+   if([102,103,104,110,114,116,117,119,120,121,135,136,137,138].includes(number))meta.changesPrimaryObjective=true;
+   if([105,106,117,124,128,131].includes(number))meta.createsSecondaryObjective=true;
+  }
   if([28,34,37,50].includes(number))meta.possibleTriggers=['First contact','Enemy losses','Enemy commander lost'];
   if([39,63,96].includes(number))meta.possibleTriggers=['Designated turn','Reinforcements arrive'];
   meta.gmInstructions=[
@@ -470,7 +552,8 @@ const MissionObjectives=(()=>{
    meta.requiresAdditionalBSP?'Choose and budget the affected support assets before deployment.':'',
    meta.changesPrimaryObjective?'Decide how the original objective can still be achieved, or agree on an equivalent alternative before play.':'',
    meta.createsSecondaryObjective?'If used, give this optional objective a completion condition and agree on its reward before revealing it.':'',
-   meta.followUpContract?'Keep this lead if the players recover the information or earn the referral.':''
+   meta.followUpContract?'Keep this lead if the players recover the information or earn the referral.':'',
+   rank===5?'Prepare viable choices and discuss any lasting consequences at settlement. Use the existing SP, reputation, salvage, and contract rules.':''
   ].filter(Boolean).join(' ')||'Decide the affected unit, location, or equipment before deployment.';
   return [id,meta];
  }));
@@ -512,11 +595,13 @@ const MissionObjectives=(()=>{
   const tags=missionTags(entry);
   const eligible=[...twistMetadata.values()].filter(meta=>meta.requiredTags.every(tag=>tags.has(tag))&&
    !meta.excludedTags.some(tag=>tags.has(tag)));
-  const intelligence=weightedPick(Math.random()<intelligenceQuality[intel]?eligible.filter(meta=>rankOf(meta.id)<=10):[]);
   const roll=Math.random();
-  const type=roll<.40?0:roll<.65?1:roll<.75?2:roll<.90?3:4;
+  const type=roll<.40?0:roll<.65?1:roll<.75?2:roll<.90?3:5;
+  // Intelligence events occupy the non-routine 60% so the listed odds are per mission.
+  const intelligence=weightedPick(type&&Math.random()<intelligenceQuality[intel]/.60?
+   eligible.filter(meta=>rankOf(meta.id)<=10):[]);
   const choose=rank=>weightedPick(eligible.filter(meta=>rankOf(meta.id)>10&&twistRank(meta.id)===rank));
-  const selected=type===4?[choose(3),choose(pick([1,2]))]:type?[choose(type)]:[];
+  const selected=type?[choose(type)]:[];
   if(intelligence){
    const complication=selected.findIndex(meta=>meta?.polarity==='complication');
    if(complication>=0)selected[complication]=intelligence;
@@ -524,8 +609,8 @@ const MissionObjectives=(()=>{
   }
   const results=selected.filter(Boolean);
   const mixed=results.some(meta=>meta.polarity==='opportunity')&&results.some(meta=>meta.polarity==='complication');
-  const resultType=mixed?4:results.length?twistRank(results[0].id):0;
-  return {type:resultType,quality:intel,events:results.map(makeEvent),revealed:[]};
+  const resultType=type===5?5:mixed?4:results.length?twistRank(results[0].id):0;
+  return {type:resultType,quality:intel,events:results.map(makeEvent),revealed:[],decisions:{}};
  }
  function restoreTwist(raw){
   if(!Number.isInteger(raw?.type)||!twistTypes[raw.type])return undefined;
@@ -538,11 +623,17 @@ const MissionObjectives=(()=>{
   }
   if(raw.type===4?events.length!==2:raw.type?events.length<1:events.length!==0)return undefined;
   const revealed=events.map(event=>event.id).filter(id=>Array.isArray(raw.revealed)&&raw.revealed.includes(id));
-  return {type:raw.type,quality:quality(raw.quality),events,revealed};
+  const decisions=Object.fromEntries(revealed.flatMap(id=>{
+   const item=raw.decisions?.[id];
+   const choice=limited(item?.choice,160);
+   if(!twistMetadata.get(id)?.choices?.some(([label])=>label===choice))return [];
+   return [[id,{choice,notes:limited(item.notes,1200)}]];
+  }));
+  return {type:raw.type,quality:quality(raw.quality),events,revealed,decisions};
  }
  function twistDetails(saved){
   return {title:saved.type?twistTypes[saved.type]:'Perfectly accurate intelligence, no twist at all.',
-   events:saved.events.map(event=>({...twistMetadata.get(event.id),...event,revealed:saved.revealed.includes(event.id)}))};
+   events:saved.events.map(event=>({...twistMetadata.get(event.id),...event,revealed:saved.revealed.includes(event.id),decision:saved.decisions?.[event.id]}))};
  }
  const byId=id=>maps.get(id);
  return {fields,modifiers,primary,statuses,candidates,restore,generate,byId,rollTwist,restoreTwist,twistDetails,intelligenceQuality,quality};
