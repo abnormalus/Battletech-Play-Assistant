@@ -2,7 +2,7 @@
 'use strict';
 const fields = {
  force: [['name','Force name'],['commander','Commanding officer'],['scale','Scale','number'],['bv','Available BV','number'],['bsp','Battlefield Support Points','number']],
- contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea'],['chainName','Chain name'],['chainPart','Chapter','number'],['chainTotal','Total chapters','number'],['chainCarryover','Incoming battlefield effects','textarea']],
+ contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea'],['chainName','Chain name'],['chainPart','Chapter','number'],['chainTotal','Total chapters','number'],['chainCarryover','Incoming battlefield effects','textarea'],['chainId','Generated chain ID'],['chainTempo','Repair window'],['chainReward','Personnel reward']],
  employment: [['employer','Employer'],['unit','Unit'],['assignment','Assignment'],['forces','Forces committed'],['from','Start date','date'],['until','End date','date'],['location','Reporting location'],['transport','Transportation coverage %','number'],['pay','Monthly remuneration SP','number'],['support','Support and repairs'],['salvage','Salvage terms'],['command','Command rights'],['terms','Additional terms','textarea'],['employerSignature','Employer signatory'],['unitSignature','Unit signatory']],
  roster: [['unit','Unit / variant'],['bv','Battle Value','number'],['scrap','Scrap value SP','number'],['abilities','Unit abilities'],['damage','Damage','textarea'],['repair','Repair status'],['notes','In-play notes','textarea']],
  pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Existing ability notes','textarea'],['legacySpaSlots','Existing noted ability count','number'],['legacySpaPoints','Existing noted SPA points','number']],
@@ -74,7 +74,7 @@ function contractKey(contract) {
   .map(key=>contract[key]||''));
 }
 function activeContract(){return state.history.findLast(entry=>!entry.resolution);}
-const chainFields=['chainName','chainPart','chainTotal','chainCarryover'];
+const chainFields=['chainName','chainPart','chainTotal','chainCarryover','chainId','chainTempo','chainReward'];
 const defenseOutcomes={
  'Complete success':'Designated enemy aerospace defenses are unavailable.',
  'Partial success':'Some enemy aerospace defenses remain operational.',
@@ -100,7 +100,7 @@ function nextChapter(entry){
  const chain=contractChain(entry.contract);
  if(!chain||chain.part>=chain.total)return null;
  const effect=defenseEffects(entry.resolution)||('Previous contract outcome: '+entry.resolution.outcome+'. '+entry.resolution.notes).trim();
- return {version:1,chainName:chain.name,chainPart:String(chain.part+1),chainTotal:String(chain.total),chainCarryover:
+ return {version:1,chainName:chain.name,chainPart:String(chain.part+1),chainTotal:String(chain.total),chainId:entry.contract.chainId||'',chainCarryover:
   (entry.company?entry.company+' · ':'')+entry.contract.name+'\n'+effect};
 }
 async function copyChapter(record){
@@ -117,17 +117,93 @@ function applyChapter(data){
 }
 function chainControls(){
  return '<details class="sheet"'+(state.contract.chainName?' open':'')+'><summary>Contract chain</summary>'+
-  '<div class="fields">'+fields.contract.filter(([key])=>chainFields.includes(key)&&key!=='chainCarryover').map(field=>control('contract',field)).join('')+'</div>'+
+  '<div class="fields">'+fields.contract.filter(([key])=>chainFields.slice(0,3).includes(key)).map(field=>control('contract',field)).join('')+'</div>'+
   control('contract',fields.contract.find(([key])=>key==='chainCarryover'))+
   '<button type="button" data-action="import-chapter">Paste chapter handoff</button></details>';
+}
+const chainPaths={
+ success:[
+  ['Press the Advantage','Assault','Capture an enemy staging position before reinforcements arrive.'],
+  ['Consolidate Gains','Defend','Hold the position secured in the previous chapter until relief arrives.']
+ ],
+ consolidation:[
+  ['Cut Off Reinforcements','Intercept','Prevent the enemy relief column from reaching the contested sector.'],
+  ['Secure Resupply','Escort','Bring a resupply convoy through the newly secured route.']
+ ],
+ recovery:[
+  ['Reopen the Route','Assault','Capture an alternate route around the position lost in the previous operation.'],
+  ['Rally the Defenders','Defend','Protect a rally point until scattered friendly units can regroup.']
+ ],
+ setback:[
+  ['Recover the Initiative','Recon','Locate the position that stopped the previous operation and extract with the intelligence.'],
+  ['Cover the Withdrawal','Escort','Escort surviving allied units out of the contested sector.']
+ ],
+ 'Complete success':[
+  ['Exploit the Opening','Open Landing Corridor','Secure a DropShip landing zone through the cleared airspace.'],
+  ['Protect the Air Corridor','Defend','Keep the open approach secure against an enemy counterattack.']
+ ],
+ 'Partial success':[
+  ['Finish the Suppression','SEAD','Disable the remaining aerospace defenses.'],
+  ['Find an Alternate Approach','Recon','Map a route outside the coverage of surviving defenses.']
+ ],
+ 'Temporary suppression':[
+  ['Exploit the Window','Open Landing Corridor','Secure the DropShip approach before the defenses return online.'],
+  ['Extend the Window','DEAD','Destroy the temporarily suppressed defenses before they can resume operations.']
+ ],
+ 'Capture intact':[
+  ['Hold the Captured Defenses','Defend','Protect the captured installations from a counterattack.'],
+  ['Use the Captured Network','Establish Air Superiority','Support friendly aerospace assets and eliminate remaining defenses.']
+ ],
+ challenge:[
+  ['Accept the Formal Challenge','Assault','Defeat the Clan Star in a declared engagement under the agreed terms. A skilled pilot joins on victory.','pilot'],
+  ['Raid the Staging Camp','Strike','Ambush the Clan Star in its staging camp before it deploys.']
+ ]
+};
+const repairWindows={
+ none:'Immediate redeployment. Carry all damage forward. No repairs before deployment.',
+ armor:'Armor repairs only. Carry internal damage and destroyed equipment forward.',
+ normal:'Standard repair window.'
+};
+function chainBranches(entry){
+ const next=nextChapter(entry);
+ if(!next?.chainId||state.history.some(({contract})=>contract.chainId===next.chainId&&Number(contract.chainPart)>=Number(next.chainPart)))return [];
+ const result=entry.resolution,part=Number(next.chainPart);
+ const challenge=part===2&&result.outcome==='Completed'&&/\bClan\b/i.test(entry.contract.brief||'');
+ const success=result.outcome==='Completed'&&result.airDefenseOutcome!=='Failure';
+ const standard=success?(part%2?chainPaths.consolidation:chainPaths.success):(part%2?chainPaths.recovery:chainPaths.setback);
+ const paths=challenge?chainPaths.challenge:(!betrayalAccepted(entry)&&chainPaths[result.airDefenseOutcome])||standard;
+ const tempos=part%2?['armor','normal']:['none','armor'];
+ return paths.map(([name,action,objective,chainReward],index)=>({
+  ...next,name,action,objective,chainReward:chainReward||'',chainTempo:tempos[index]
+ }));
+}
+function loadChainBranch(entry,index){
+ if(activeContract()){notify('Resolve the active contract before loading a branch.');return;}
+ const branch=chainBranches(entry)[index];
+ if(!branch||!confirm('Load this branch as the current unsigned contract?'))return;
+ const {starting,reputation}=state.contract;
+ const id=branch.chainId+'-'+branch.chainPart+'-'+index;
+ const seed=[...id].reduce((hash,char)=>Math.imul(hash,31)+char.charCodeAt(0),0)>>>0;
+ const inherited=entry.contract;
+ const offer=ContractBoard.fromSeed({system:inherited.location,scale:inherited.scale,traveling:1},missionCatalog,seed).find(item=>!item.travels);
+ const {name,action,objective,version,...chain}=branch;
+ state.contract={...offerTerms(offer),...chain,starting,reputation,name,action,employer:inherited.employer,location:inherited.location,
+  months:'1',planning:'Operational term: 1 month',
+  brief:'Primary objective: '+objective+'\nRepair window: '+repairWindows[chain.chainTempo]};
+ state.draft={id,base:{...offer.steps},steps:{...offer.steps},scale:offer.scale,grossTravel:0,travels:false};
+ active='contract';save();render();
+ BattlefieldSupport.beginOffer({id,name,months:1,scale:offer.scale});
 }
 function chainHistory(entry){
  const title=chainTitle(entry.contract),effect=defenseEffects(entry.resolution),next=nextChapter(entry);
  const index=state.history.indexOf(entry);
+ const branches=chainBranches(entry);
  return (title?'<p><strong>'+esc(title)+'</strong></p>':'')+
+  (!entry.resolution&&chainBonusAmount(entry.contract)?'<p>Chain bonus on successful finale · '+fmt.format(chainBonusAmount(entry.contract))+' SP</p>':'')+
   (entry.contract.chainCarryover?'<details><summary>Incoming battlefield effects</summary><pre>'+esc(entry.contract.chainCarryover)+'</pre></details>':'')+
   (effect?'<p><strong>Air-defense carryover</strong> · '+esc(effect)+'</p>':'')+
-  (next?'<div class="actions"><button type="button" data-action="continue-chain" data-index="'+index+'">Set up next chapter</button>'+
+  (branches.length?'<h4>Next chapter offers</h4>'+branches.map((branch,i)=>'<p><strong>'+esc(branch.name)+'</strong> · '+esc(branch.objective)+'<br>'+esc(repairWindows[branch.chainTempo])+' <button type="button" data-action="load-chain-branch" data-index="'+index+'" data-branch="'+i+'">Load branch</button></p>').join(''):'')+
+  (next&&(!next.chainId||branches.length)?'<div class="actions">'+(!next.chainId?'<button type="button" data-action="continue-chain" data-index="'+index+'">Set up next chapter</button>':'')+
    '<button type="button" data-action="copy-chapter" data-index="'+index+'">Copy chapter handoff</button></div>':'');
 }
 function signContract() {
@@ -144,6 +220,9 @@ function signContract() {
  const key=contractKey(contract);
  if(offerId ? state.history.some(entry=>entry.offerId===offerId) : state.history.at(-1)?.key===key){
    notify('This contract is already in MSRB History.');return;
+ }
+ if(contract.chainId&&state.history.some(entry=>entry.contract.chainId===contract.chainId&&Number(entry.contract.chainPart)===Number(contract.chainPart))){
+   notify('A branch for this chapter is already signed.');return;
  }
  if(!confirm('Sign this contract and add its terms to MSRB History?'))return;
  const signedAt=new Date().toISOString();
@@ -515,6 +594,21 @@ function updateTrainingTotal(event){
  $('#trainingTotal').textContent='Training total: '+fmt.format(entries.reduce((total,row)=>total+(row.cost||0),0))+' SP';
 }
 let resolvingContract;
+function betrayalAccepted(entry){
+ return entry.twist?.decisions?.T141?.choice==='Accept the buyout';
+}
+function chainBonusAmount(contract){
+ const chain=contractChain(contract);
+ return contract.chainId&&chain&&chain.total>2?250*Math.max(1,Math.floor(numeric(contract.scale)))*(chain.total-2):0;
+}
+function completionBonus(entry){
+ const {contract}=entry,chain=contractChain(contract);
+ if(!contract.chainId||!chain||chain.part!==chain.total||betrayalAccepted(entry))return 0;
+ for(let part=1;part<chain.total;part++){
+  if(!state.history.some(prior=>prior.contract.chainId===contract.chainId&&Number(prior.contract.chainPart)===part&&prior.resolution&&!betrayalAccepted(prior)))return 0;
+ }
+ return chainBonusAmount(contract);
+}
 function openResolution() {
  resolvingContract=activeContract();
  if(!resolvingContract)return;
@@ -524,7 +618,10 @@ function openResolution() {
  form.querySelector('#air-defense-settlement').open=Boolean(ContractBoard.airOperation(resolvingContract.contract.action));
  const status=resolvingContract.objectives?.primary.status;
  if(status==='Failed')form.elements.outcome.value='Failed';
- dialog.querySelector('[data-contract-name]').textContent=resolvingContract.contract.name+' · Month '+state.month;
+ const buyout=betrayalAccepted(resolvingContract),bonus=completionBonus(resolvingContract);
+ if(buyout)form.elements.outcome.value='Terminated';
+ dialog.querySelector('[data-contract-name]').textContent=resolvingContract.contract.name+' · Month '+state.month+
+  (buyout?' · Buyout settlement and −2 reputation':bonus?' · Completion bonus '+fmt.format(bonus)+' SP on success':'');
  renderFinalization(resolvingContract);
  dialog.showModal();
 }
@@ -534,14 +631,20 @@ function resolveContract(event) {
  if(!entry||entry!==activeContract()){$('#resolveContract').close();notify('The active contract changed.');return;}
  if(state.ledger.length>=1000){notify('The ledger has reached 1,000 rows.');$('#resolveContract').close();return;}
  const form=new FormData(event.target);
- const result=cleanResolution({...Object.fromEntries(form),month:state.month});
+ const buyout=betrayalAccepted(entry);
+ const result=cleanResolution({...Object.fromEntries(form),...(buyout?{outcome:'Terminated'}:{}),month:state.month});
  if(!result)return;
+ const bonus=result.outcome==='Completed'?completionBonus(entry):0;
+ const buyoutSP=buyout?2*Math.max(0,numeric(entry.contract.baseSP)):0;
+ const recruit=result.outcome==='Completed'&&entry.contract.chainReward==='pilot';
+ if(recruit&&state.pilots.length>=1000){$('#resolutionError').textContent='The pilot roster needs one free slot for the contract reward.';return;}
  const training=chosenTraining(entry,form);
  const invalid=training.find(row=>row.error);
  if(invalid){$('#resolutionError').textContent=invalid.error;return;}
  const trainingCost=training.reduce((total,row)=>total+row.cost,0);
- if(trainingCost>0&&trainingCost>companyFinances(state).currentSP+result.paid+result.scrap){$('#resolutionError').textContent='Insufficient Warchest SP for training after settlement.';return;}
- if(training.length&&state.ledger.length>=999){$('#resolutionError').textContent='The ledger needs two free rows for settlement and training.';return;}
+ if(trainingCost>0&&trainingCost>companyFinances(state).currentSP+result.paid+result.scrap+bonus+buyoutSP){$('#resolutionError').textContent='Insufficient Warchest SP for training after settlement.';return;}
+ const requiredRows=1+Number(trainingCost>0)+Number(bonus>0||buyout);
+ if(state.ledger.length+requiredRows>1000){$('#resolutionError').textContent='The ledger needs '+requiredRows+' free rows for this settlement.';return;}
  entry.deployedPilots=BattlefieldSupport.participation(entry);
  if(state.support.plan?.id===entry.signedAt)entry.supportPlan=structuredClone(state.support.plan);
  entry.training=training.map(({pilot,skill,choice,specialization,cost,deployed})=>{
@@ -562,6 +665,11 @@ function resolveContract(event) {
  state.ledger.push({date:localDate(),month:String(state.month),event:'Contract resolved · '+entry.contract.name,
   paid:String(result.paid+result.scrap),rep:String(result.rep)});
  if(trainingCost)state.ledger.push({date:localDate(),month:String(state.month),event:'Personnel training · '+entry.contract.name,cost:String(trainingCost)});
+ if(bonus||buyout)state.ledger.push({date:localDate(),month:String(state.month),
+  event:(buyout?'Opposition buyout · ':'Chain completion bonus · ')+entry.contract.chainName,
+  paid:String(buyout?buyoutSP:bonus),rep:buyout?'-2':''});
+ if(recruit)state.pilots.push({id:crypto.randomUUID(),name:'Rana Voss',gunnery:'2',piloting:'3',advance:'0',availability:'Available',
+  experience:'Elite',training:'Recruited after winning a formal challenge in '+entry.contract.chainName+'.'});
  entry.resolution=result;resolvingContract=undefined;
  $('#resolveContract').close();
  save();render();notify('Contract resolved and settlement recorded.');
@@ -1003,6 +1111,7 @@ $('#panel').addEventListener('click',event=>{
   if(negotiation&&!negotiation.valid){notify('Adjust negotiation steps before sharing this offer.');return;}
   publishGlobalContracts([applyNegotiatedTerms(state.contract,state.draft)],false);return;
  }
+ if(action==='load-chain-branch'){loadChainBranch(state.history[Number(index)],Number(button.dataset.branch));return;}
  if(action==='continue-chain'){applyChapter(nextChapter(state.history[Number(index)]));return;}
  if(action==='copy-chapter'){
   const record=nextChapter(state.history[Number(index)]);if(record)copyChapter(record);return;
@@ -1212,7 +1321,7 @@ function offerTerms(o){
   scale:String(o.scale),base:String(o.base),baseSP:String(o.monthly),months:String(o.months),
   support:String(o.support),supportMode:o.supportMode,supportSP:'',transport:String(o.transportation),transportSP:String(o.coveredTravel),
   salvage:o.salvageMode==='Exchange'?'':String(o.salvage),salvageMode:o.salvageMode,salvageSP:'',command:o.command,
-  brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o)};
+  brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o),...o.chain};
 }
 async function readGlobalContracts(){
  const repo=companyRepo;
@@ -1252,7 +1361,7 @@ function loadGlobalContract(index){
  if(!contract)return;
  if(!confirm('Load this global contract as the current company’s unsigned draft?'))return;
  const {starting,reputation}=state.contract;
- const chain=contract.chainName?{}:Object.fromEntries(chainFields.map(key=>[key,state.contract[key]]));
+ const chain=contract.chainName||state.contract.chainTempo||Number(state.contract.chainPart)<=1?{}:Object.fromEntries(chainFields.map(key=>[key,state.contract[key]]));
  state.contract={...chain,...contract,starting,reputation};state.draft=null;active='contract';save();render();
  notify('Global contract loaded as a local draft.');
 }
@@ -1282,7 +1391,7 @@ function offerCard(o) {
  ];
  return '<article class="offer"><div class="section-head"><span class="offer-route '+(o.travels?'travel':'')+'">'+(o.travels?'Travel required':'On-world')+'</span><span class="offer-risk">'+o.risk+' risk</span></div>'+
  '<h3>'+e(o.type)+'</h3><p class="offer-employer">'+e(o.employer)+' · '+e(o.destination)+'</p><p>'+e(ContractBoard.routeText(o))+'</p>'+
- '<div class="offer-track"><strong>'+e(o.mission)+'</strong><p>'+e(o.track)+' · '+e(o.terrain)+' · '+e(o.opponent)+'</p><p>'+e(o.objective)+'</p><p>'+e(o.condition)+'</p></div>'+
+ (o.chain?'<p>'+e(chainTitle(o.chain))+'</p>':'')+'<div class="offer-track"><strong>'+e(o.mission)+'</strong><p>'+e(o.track)+' · '+e(o.terrain)+' · '+e(o.opponent)+'</p><p>'+e(o.objective)+'</p><p>'+e(o.condition)+'</p></div>'+
  '<dl>'+facts.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+e(value)+'</dd></div>').join('')+'</dl>'+
  '<button data-action="load-offer" data-index="'+o.index+'">Load into contract sheet</button></article>';
 }
@@ -1341,7 +1450,10 @@ function loadOffer(index) {
  if(state.history.some(entry=>entry.offerId===id)){notify('This offer is already in MSRB History.');return;}
  const existing=Object.entries(state.contract).some(([key,value])=>!['starting','reputation'].includes(key)&&value!=='');
  if(existing&&!confirm('Replace the current contract terms with this offer? The roster, ledger, and starting balances will stay as they are.')) return;
- state.contract={...state.contract,...offerTerms(o)};
+ const terms=offerTerms(o);
+ const handoff=Number(state.contract.chainPart)>1&&!state.contract.chainTempo;
+ for(const key of chainFields)if(handoff)delete terms[key];else terms[key]=o.chain?.[key]||'';
+ state.contract={...state.contract,...terms};
  state.draft={id,base:{...o.steps},steps:{...o.steps},scale:o.scale,grossTravel:o.grossTravel,travels:o.travels};
  active='contract';save();render();notify('Offer loaded. Negotiate the terms, then sign to log it.');
  BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});

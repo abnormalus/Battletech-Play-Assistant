@@ -136,7 +136,13 @@ const ContractBoard = (() => {
  }
  function fromSeed(input,catalog,seed) {
   let n=seed>>>0;
-  return generate(input,catalog,()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;});
+  const offers=generate(input,catalog,()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;});
+  for(const offset of [0,5]){
+   const offer=offers[(seed%5)+offset];
+   offer.chain={chainId:'chain-'+(seed>>>0)+'-'+offer.index,chainName:(offer.mission+' at '+offer.destination).slice(0,120),
+    chainPart:'1',chainTotal:String(2+((n>>>offset)%5))};
+  }
+  return offers;
  }
  return {settings,generate,fromSeed,supportText,salvageText,routeText,summary,missionBriefing,missionPlanning,airOperation};
 })();

@@ -430,6 +430,7 @@ const MissionObjectives=(()=>{
   ["T115","Desperate defenders","The enemy is defending its own community rather than pursuing military conquest."],
   ["T116","Friendly fire orders","The employer demands the destruction of former allied forces."],
   ["T117","Abandoned allies","The employer orders withdrawal while allied personnel remain trapped."],
+  ["T141","Opposition buyout","The opposition offers twice the signed monthly pay to abandon the employer. Accepting costs 2 reputation and terminates the contract."],
   ["T118","Honor versus profit","Honoring an existing commitment means forfeiting a lucrative opportunity."],
   ["T119","Conflicting contracts","Two legitimate employers have issued incompatible contracts."],
   ["T120","Change of government","A new government refuses to recognize the original contract."],
@@ -518,6 +519,7 @@ const MissionObjectives=(()=>{
    ['Decline and keep the original assignment','Record the choice and any effect it has on future relations.']]
  };
  function dilemmaChoices(number){
+  if(number===141)return [['Accept the buyout','Terminate the contract, collect twice monthly pay and lose 2 reputation at settlement.'],['Stay loyal','Continue under the original terms.']];
   if(number===102)return [
    ['Withdraw after securing a formal release','Preserve company resources. The original payment may remain frozen.'],
    ['Complete the original evacuation','Consider reputation and goodwill even if payment is unavailable.'],
@@ -537,6 +539,7 @@ const MissionObjectives=(()=>{
    possibleTriggers:['Deployment','First contact','Designated turn'],
    requiresAdditionalOPFOR:false,requiresAdditionalBSP:false,changesPrimaryObjective:false,createsSecondaryObjective:false,
    followUpContract:null,playerRevealText,gmInstructions:''};
+  if(number===141){meta.requiredTags=['generated-chain'];meta.polarity='mixed';}
   for(const {ids,...rules} of ruleGroups)if(ids.includes(number))Object.assign(meta,rules);
   if(number===89||number===99)meta.possibleTriggers=['Designated location investigated','Objective recovered','Mission completion'];
   if(number===100)meta.possibleTriggers=['Mission completion'];
@@ -595,6 +598,7 @@ const MissionObjectives=(()=>{
  function rollTwist(entry,level){
   const intel=quality(level);
   const tags=missionTags(entry);
+  if(entry.contract?.chainId)tags.add('generated-chain');
   const eligible=[...twistMetadata.values()].filter(meta=>meta.requiredTags.every(tag=>tags.has(tag))&&
    !meta.excludedTags.some(tag=>tags.has(tag)));
   const roll=Math.random();
@@ -603,7 +607,8 @@ const MissionObjectives=(()=>{
   const intelligence=weightedPick(type&&Math.random()<intelligenceQuality[intel]/.60?
    eligible.filter(meta=>rankOf(meta.id)<=10):[]);
   const choose=rank=>weightedPick(eligible.filter(meta=>rankOf(meta.id)>10&&twistRank(meta.id)===rank));
-  const selected=type?[choose(type)]:[];
+  const buyout=type===5&&tags.has('generated-chain')&&Math.random()<.25;
+  const selected=type?[buyout?twistMetadata.get('T141'):choose(type)]:[];
   if(intelligence){
    const complication=selected.findIndex(meta=>meta?.polarity==='complication');
    if(complication>=0)selected[complication]=intelligence;
