@@ -172,7 +172,6 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  const printSelection=new Set();
  let includeReferences=false;
  const roles=['Ambusher','Brawler','Fire Support','Juggernaut','Missile Boat','Scout','Skirmisher','Sniper','Striker','Transport'];
- const roleSources={verified:'Verified in supplied reference',provisional:'Provisional assignment',campaign:'Campaign utility role',homebrew:'Custom design'};
  let role='';
  function shown(card){
   const normalized=[card.name,card.kind,card.role,card.homebrew?'Homebrew':'',card.faction,card.weapon,card.specials,card.abilities?.flat().join(' '),card.costs?.join(' ')].filter(Boolean).join(' ').toLowerCase();
@@ -290,7 +289,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  function resultCards(){
   const matches=supportCatalog.filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
   return matches.length?matches.map(card=>'<button type="button" class="bsp-tile" data-bsp-card="'+card.id+'">'+face(card)+
-   '<span><strong>'+esc(card.name)+'</strong><small>'+esc(card.kind+(card.role?' · '+card.role+(card.roleStatus==='provisional'?' (provisional)':''):''))+'</small><small>'+esc(costs(card))+'</small></span></button>').join(''):
+   '<span><strong>'+esc(card.name)+'</strong><small>'+esc(card.kind+(card.role?' · '+card.role:''))+'</small><small>'+esc(costs(card))+'</small></span></button>').join(''):
    '<p>No support matches these filters.</p>';
  }
  function loadout(){
@@ -442,7 +441,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   const dialog=document.querySelector('#bsp-dialog');
   const body=dialog.querySelector('.bsp-card-body');
   dialog.querySelector('h2').textContent=card.name;
-  body.innerHTML='<article class="bsp-detail'+(card.homebrew?' homebrew':'')+'">'+(card.homebrew?homebrewLabel:'')+face(card)+'<p class="bsp-category">'+esc(card.kind)+'</p>'+(card.role?'<p><strong>'+esc(card.role)+'</strong> · '+esc(roleSources[card.roleStatus])+'</p>':'')+facts(card,entry,!entry)+
+  body.innerHTML='<article class="bsp-detail'+(card.homebrew?' homebrew':'')+'">'+(card.homebrew?homebrewLabel:'')+face(card)+'<p class="bsp-category">'+esc(card.kind)+'</p>'+(card.role?'<p><strong>'+esc(card.role)+'</strong></p>':'')+facts(card,entry,!entry)+
    (card.specials&&card.specials!=='—'?'<p><strong>Specials</strong> '+esc(card.specials)+'</p>':'')+
    (card.notes?'<p>'+esc(card.notes)+'</p>':'')+'</article>';
   if(entry){
