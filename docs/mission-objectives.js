@@ -272,8 +272,9 @@ const MissionObjectives=(()=>{
  function restoreGoal(raw,tier){
   if(!raw||typeof raw!=='object')return null;
   const rule=maps.get(raw.id);
+  const air=tier==='S'&&/^air-[1-8]$/.test(raw.id);
   const bonus=tier==='S'&&/^twist-T\d{3}$/.test(raw.id)&&twistMetadata.get(raw.id.slice(6))?.createsSecondaryObjective;
-  if(raw.id!=='briefing'&&!rule?.id.startsWith(tier)&&!bonus)return null;
+  if(raw.id!=='briefing'&&!rule?.id.startsWith(tier)&&!bonus&&!air)return null;
   if(raw.id==='briefing'&&tier!=='P')return null;
   const title=limited(raw.title,160)||rule?.title;
   const condition=limited(raw.condition,1500)||rule?.condition;
@@ -292,18 +293,19 @@ const MissionObjectives=(()=>{
   const secondaries=[];
   for(const item of saved.slice(0,5)){
    const goal=restoreGoal(item,'S');
-   if(goal&&(allowed.delete(goal.id)||goal.id.startsWith('twist-')&&!secondaries.some(saved=>saved.id===goal.id)))secondaries.push(goal);
+   if(goal&&(allowed.delete(goal.id)||/^(?:twist-|air-)/.test(goal.id)&&!secondaries.some(saved=>saved.id===goal.id)))secondaries.push(goal);
   }
   return {primary:main,secondaries,modifier:modifiers.some(([name])=>name===raw.modifier)?raw.modifier:''};
  }
  function generate(contract){
   const briefing=String(contract.brief||'').match(/^Primary objective:\s*(.+)$/im)?.[1]||'';
-  const category=categoryFor(contract,briefing);
-  const goal=briefing?{id:'briefing',category,title:'Contract briefing objective',condition:briefing}:
+  const operation=ContractBoard.airOperation(contract.action);
+  const category=operation?.category||categoryFor(contract,briefing);
+  const goal=briefing||operation?{id:'briefing',category,title:operation?.name||'Contract briefing objective',condition:briefing||operation.primary}:
    pick(primary.filter(row=>row.category===category));
   const count=pick([1,2,2,3,3,3,3,4,4,5]);
   const pool=candidates(goal);
-  const secondaries=[];
+  const secondaries=operation?[{id:operation.id,category:operation.secondaryCategory,title:operation.secondary,condition:operation.secondary}]:[];
   while(secondaries.length<count&&pool.length){
    const index=Math.floor(Math.random()*pool.length);
    secondaries.push(pool.splice(index,1)[0]);

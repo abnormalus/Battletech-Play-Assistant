@@ -24,6 +24,18 @@ const ContractBoard = (() => {
   ['Retainer','Meeting Engagement',1,[2,5],[54,83,99,109,119,120],['frontier governor','trade council'],['local exercise force','opportunistic raiders']],
   ['Riot Duty','Defend',2,[1,2],[70,95,96,101,109],['civil defense authority','port authority'],['armed opportunists','rogue security units']]
  ];
+ const airOperations=[
+  {"id":"air-1","missionId":121,"name":"SEAD","category":"Interdiction","primary":"Disable aerospace defenses","secondary":"Withdraw within the operational window","secondaryCategory":"Performance","track":"Strike"},
+  {"id":"air-2","missionId":122,"name":"DEAD","category":"Assault","primary":"Destroy aerospace defenses","secondary":"Destroy supporting radar installations","secondaryCategory":"Destruction","track":"Strike"},
+  {"id":"air-3","missionId":123,"name":"Establish Air Superiority","category":"Assault","primary":"Eliminate aerospace defenses","secondary":"Protect friendly aerospace assets","secondaryCategory":"Preservation","track":"Strike"},
+  {"id":"air-4","missionId":124,"name":"Open Landing Corridor","category":"Capture","primary":"Disable designated AA and AD assets","secondary":"Secure a DropShip landing zone","secondaryCategory":"Territorial","track":"Objective Raid"},
+  {"id":"air-5","missionId":125,"name":"Prepare Invasion","category":"Assault","primary":"Destroy strategic aerospace defenses","secondary":"Disrupt enemy command infrastructure","secondaryCategory":"Destruction","track":"Strike"},
+  {"id":"air-6","missionId":126,"name":"Emergency Extraction","category":"Recovery","primary":"Suppress local AA defenses","secondary":"Protect extraction VTOLs","secondaryCategory":"Preservation","track":"Objective Raid"},
+  {"id":"air-7","missionId":127,"name":"Air Defense Restoration","category":"Defense","primary":"Protect and repair disabled defenses","secondary":"Repel enemy forces","secondaryCategory":"Combat","track":"Defend"},
+  {"id":"air-8","missionId":128,"name":"Air Defense Capture","category":"Capture","primary":"Capture aerospace defenses intact","secondary":"Secure their control center","secondaryCategory":"Territorial","track":"Objective Raid"}
+ ];
+ const airByName=new Map(airOperations.map(item=>[item.name.toLowerCase(),item]));
+ const airOperation=name=>airByName.get(String(name||'').trim().toLowerCase());
  const groups = [[0,3],[1,18],[2],[4,5],[6,16],[7],[8,9,17],[10,11],[12,14,15],[13,19]];
  const conditions = {
   'Defend': ['Prepared positions offer cover.', 'Poor visibility limits early contact.', 'A relief column is delayed.'],
@@ -44,7 +56,7 @@ const ContractBoard = (() => {
  };
  function settings(input={}) {
   return {system:String(input.system||'').trim().slice(0,80),scale:range(input.scale,1,100,1),
-   traveling:range(input.traveling,1,9,6),model:input.model==='jumps'?'jumps':'standard'};
+   traveling:range(input.traveling,1,9,6),model:input.model==='jumps'?'jumps':'standard',...(input.minScale!==undefined?{minScale:range(input.minScale,1,100,1),maxScale:range(input.maxScale,range(input.minScale,1,100,1),100,range(input.minScale,1,100,1))}:{}),...(input.family==='air-defense'?{family:'air-defense'}:{})};
  }
  function generate(input,catalog,random=Math.random) {
   const config=settings(input);
@@ -55,28 +67,31 @@ const ContractBoard = (() => {
    for(let i=list.length-1;i>0;i--){const j=roll(0,i);[list[i],list[j]]=[list[j],list[i]];}
    return list;
   }
-  const profileOrder=shuffle(groups.map(pick));
+  const airProfiles=airOperations.map(item=>[item.name,item.track,2,[1,3],[item.missionId],['planetary liberation force','theater command'],['air-defense garrison','planetary defense force']]);
+  const profileOrder=config.family==='air-defense'?shuffle([...airProfiles,profiles[pick(groups[4])],profiles[pick(groups[8])]]):shuffle(groups.map(pick)).map(index=>profiles[index]);
   const travelOrder=shuffle(Array.from({length:10},(_,i)=>i<config.traveling));
   const destinations=shuffle(places.filter(place=>place.toLowerCase()!==config.system.toLowerCase()));
   const usedMissions=new Set();
   return profileOrder.map((profile,index)=>{
-   const [type,track,risk,duration,ids,employers,opponents]=profiles[profile];
+   const scale=config.minScale===undefined?config.scale:roll(config.minScale,config.maxScale);
+   const [type,track,risk,duration,ids,employers,opponents]=profile;
+   const operation=airOperation(type);
    const available=ids.filter(id=>catalog[id]&&!usedMissions.has(id));
-   const missionId=pick(available.length?available:ids.filter(id=>catalog[id]));
+   const missionId=operation?.missionId??pick(available.length?available:ids.filter(id=>catalog[id]));
    usedMissions.add(missionId);
-   const [mission,objective]=catalog[missionId];
+   const [mission,objective]=operation?[operation.name,operation.primary]:catalog[missionId];
    const travels=travelOrder[index];
    const jumps=travels&&config.model==='jumps'?roll(1,8):0;
    const transit=travels?(jumps?Math.ceil(jumps/4):1):0;
    const deployedMonths=roll(...duration);
    const tracks=roll(Math.max(1,deployedMonths-1),deployedMonths);
-   const grossTravel=travels?(jumps?50+50*jumps:300)*config.scale:0;
+   const grossTravel=travels?(jumps?50+50*jumps:300)*scale:0;
    const travelStep=travels?roll(risk===1?1:0,4):0;
    const transportation=travelPercents[travelStep];
    const coveredTravel=Math.floor(grossTravel*transportation/100);
    const payStep=roll(3+risk,7+risk)+(travels&&transportation<50?1:0);
    const base=basePay[payStep-1];
-   const maintenance=500*config.scale;
+   const maintenance=500*scale;
    const monthly=Math.floor(maintenance*base/100);
    const supportStep=roll(risk===1?1:3,risk===1?6:risk===2?8:11);
    const support=supportPercents[supportStep-1];
@@ -85,10 +100,10 @@ const ContractBoard = (() => {
    const salvage=salvageStep>=4?(salvageStep-3)*10:0;
    const salvageMode=salvageStep===1?'None':salvageStep===3?'Exchange':'Share';
    const commandStep=pick(risk===1?[7,8,8,11]:[3,7,8,11]);
-   return {index:index+1,type,track,mission,objective,risk:['','Routine','Contested','High'][risk],
-    employer:pick(employers),opponent:pick(opponents),terrain:pick(missionTerrain[missionId]||terrain),condition:pick(conditions[track]),
+   return {index:index+1,type,track,mission,objective,secondary:operation?.secondary,risk:['','Routine','Contested','High'][risk],
+    employer:pick(employers),opponent:pick(opponents),terrain:pick(operation?['Spaceport','Airfield','Industrial outskirts','Broken hills']:missionTerrain[missionId]||terrain),condition:pick(conditions[track]),
     origin:config.system||'Current system', destination:travels?destinations.pop():config.system||'Current system',
-    travels,jumps,transit,deployedMonths,tracks,months:transit+deployedMonths,scale:config.scale,
+    travels,jumps,transit,deployedMonths,tracks,months:transit+deployedMonths,scale:scale,
     grossTravel,coveredTravel,transportation,base,monthly,maintenance,
     projectedNet:(monthly-maintenance)*(transit+deployedMonths)-grossTravel+coveredTravel,
     support,supportMode,salvage,salvageMode,command:commands[commandStep],
@@ -112,7 +127,7 @@ const ContractBoard = (() => {
   return [
    'Employer: '+o.employer,'Route: '+routeText(o),'Terrain: '+o.terrain,'Opposition: '+o.opponent,
    'Contract: '+o.type+' · '+o.deployedMonths+' operational months · '+o.months+' paid months',
-   'Intensity: '+o.tracks+' planned track'+(o.tracks===1?'':'s'),'Opening track: '+o.track+' · '+o.mission,'Primary objective: '+o.objective,'Complication: '+o.condition,
+   'Intensity: '+o.tracks+' planned track'+(o.tracks===1?'':'s'),'Opening track: '+o.track+' · '+o.mission,'Primary objective: '+o.objective,...(o.secondary?['Secondary objective: '+o.secondary]:[]),'Complication: '+o.condition,
    'Base pay: '+o.base+'% ('+o.monthly+' SP/month)','Maintenance: '+o.maintenance+' SP/month',
    'Travel cost: '+o.grossTravel+' SP · Employer coverage: '+o.coveredTravel+' SP ('+o.transportation+'%)',
    'Support: '+supportText(o),'Salvage: '+salvageText(o),'Command: '+o.command,
@@ -123,7 +138,7 @@ const ContractBoard = (() => {
   let n=seed>>>0;
   return generate(input,catalog,()=>{n=(Math.imul(1664525,n)+1013904223)>>>0;return n/4294967296;});
  }
- return {settings,generate,fromSeed,supportText,salvageText,routeText,summary,missionBriefing,missionPlanning};
+ return {settings,generate,fromSeed,supportText,salvageText,routeText,summary,missionBriefing,missionPlanning,airOperation};
 })();
 
 const missionCatalog = {"22":["Hold the Line","Prevent the enemy from crossing a defensive position"],"23":["Last Stand","Survive a fixed number of turns against superior forces"],"24":["Base Defense","Protect a military installation from destruction"],"25":["City Defense","Prevent the enemy from occupying or destroying urban objectives"],"26":["Spaceport Defense","Protect landing facilities and grounded DropShips"],"27":["Bridge Defense","Hold a strategically important river crossing"],"28":["Chokepoint Defense","Block movement through a mountain pass or canyon"],"29":["Artillery Defense","Protect friendly artillery batteries while they operate"],"30":["Mobile Defense","Defend several objectives with a force too small to cover all of them"],"31":["Fighting Withdrawal","Delay the enemy while withdrawing most of your force"],"32":["Breakthrough","Penetrate the enemy line and exit from the opposite map edge"],"33":["Base Assault","Capture or destroy a fortified military installation"],"34":["Bunker Busting","Destroy hardened defensive positions"],"35":["Urban Assault","Seize important buildings or districts"],"36":["Hill Assault","Capture and hold strategically important high ground"],"37":["Beachhead","Establish and secure a landing zone"],"38":["Flanking Attack","Attack enemy forces from an unexpected direction"],"39":["Counterattack","Retake territory lost during a previous battle"],"40":["Encirclement","Surround enemy forces and prevent their escape"],"41":["Command Decapitation","Disable or capture the enemy command unit"],"42":["Supply Depot Raid","Destroy or capture enemy ammunition and supplies"],"43":["Fuel Depot Raid","Destroy fuel reserves, storage tanks, or tanker vehicles"],"44":["Repair Facility Raid","Destroy repair infrastructure or immobilized enemy 'Mechs"],"45":["Communications Raid","Disable an enemy communications installation"],"46":["Radar Suppression","Destroy early warning and sensor facilities"],"47":["Artillery Raid","Locate and eliminate enemy artillery positions"],"48":["Airfield Raid","Destroy aircraft, support facilities, or hangars"],"49":["Industrial Sabotage","Disable production facilities while minimizing collateral damage"],"50":["Ammunition Train Attack","Intercept and destroy an enemy ammunition shipment"],"51":["Hit-and-Run","Inflict specified losses and escape before reinforcements arrive"],"52":["Area Reconnaissance","Visit and observe several locations on the map"],"53":["Recon in Force","Discover enemy strength by engaging its forward elements"],"54":["Patrol","Detect and intercept enemy units operating in an assigned sector"],"55":["Border Reconnaissance","Investigate suspicious activity near a border"],"56":["Sensor Sweep","Scan designated points with equipped units"],"57":["Enemy Identification","Identify specified enemy units without necessarily destroying them"],"58":["Forward Observation","Establish a position from which to direct artillery or air support"],"59":["Electronic Intelligence","Remain within sensor range of a target long enough to gather data"],"60":["Tracking Operation","Follow an enemy force to discover its destination"],"61":["Stealth Infiltration","Reach an objective while avoiding detection or minimizing enemy contact"],"62":["Supply Convoy Escort","Protect trucks carrying supplies"],"63":["VIP Escort","Deliver a valuable individual safely to a destination"],"64":["Military Column Escort","Protect a moving group of friendly combat units"],"65":["Prisoner Transport","Escort captured personnel to a holding facility"],"66":["Medical Evacuation Escort","Protect wounded personnel being transported"],"67":["Heavy Equipment Transport","Escort a slow transporter carrying valuable machinery"],"68":["Prototype Transport","Deliver an experimental weapon or vehicle intact"],"69":["DropShip Landing Escort","Secure the landing zone and approach routes for an incoming DropShip"],"70":["Civilian Evacuation","Protect noncombatants crossing the battlefield"],"71":["Supply Run","Deliver supplies through contested territory before a deadline"],"72":["Convoy Ambush","Destroy or capture a passing enemy convoy"],"73":["Roadblock","Prevent enemy reinforcements from reaching another battle"],"74":["Intercept Raiders","Catch enemy raiders before they escape"],"75":["Counter-Ambush","Survive and repel an unexpected attack"],"76":["Hunter-Killer","Locate and destroy a specific enemy combat unit"],"77":["Artillery Interception","Destroy enemy artillery while it moves between positions"],"78":["Reinforcement Interception","Defeat a reinforcement column before it joins the main enemy force"],"79":["Supply Line Interdiction","Prevent enemy logistics from crossing the map"],"80":["Escape Route Blockade","Seal off the enemy's withdrawal routes"],"81":["Pursuit","Chase down a withdrawing enemy before it reaches safety"],"82":["Downed Pilot Rescue","Recover a stranded MechWarrior"],"83":["Battlefield Salvage","Secure disabled enemy 'Mechs and recover valuable components"],"84":["Prototype Recovery","Recover a lost experimental BattleMech or vehicle"],"85":["Intelligence Extraction","Recover agents or intelligence personnel from hostile territory"],"86":["Prisoner Liberation","Free captured soldiers or civilians"],"87":["Lost Patrol Recovery","Find and extract a missing friendly patrol"],"88":["DropShip Crash Recovery","Secure a crashed DropShip's cargo or survivors"],"89":["Technical Personnel Extraction","Rescue engineers, technicians, or scientists"],"90":["Recover the Black Box","Retrieve sensitive records from a destroyed vehicle or facility"],"91":["Denial of Salvage","Destroy or remove wrecks before the enemy can recover them"],"92":["Capture the Outpost","Seize an enemy forward operating base"],"93":["Hold the Crossroads","Control a strategic road junction"],"94":["Secure the Bridge","Capture an intact bridge and prevent demolition"],"95":["Occupation Patrol","Establish control over several urban or rural locations"],"96":["Search and Clear","Eliminate hostile forces concealed in a designated area"],"97":["Forward Base Establishment","Secure territory long enough to deploy a new base"],"98":["Resource Site Capture","Take control of a mine, refinery, or industrial complex"],"99":["Communications Restoration","Restore and defend a communications relay"],"100":["Contested Territory","Control more strategic locations than the enemy at battle's end"],"101":["Security Sweep","Locate hostile units operating inside nominally friendly territory"],"102":["False Flag Operation","Carry out an operation while concealing the true employer"],"103":["Covert Supply Delivery","Deliver equipment to allied guerrillas behind enemy lines"],"104":["Insurgent Support","Assist local irregulars in defeating government forces"],"105":["Counterinsurgency","Locate and defeat organized insurgent combat units"],"106":["Smuggler Interception","Capture a shipment of illicit military equipment"],"107":["Electronic Warfare","Jam communications or disable a sensor network"],"108":["Prisoner Capture","Disable and capture a specific enemy unit rather than destroy it"],"109":["Demonstration of Force","Compel a hostile force to withdraw without suffering major losses"],"110":["Defector Extraction","Recover a high-value individual attempting to switch sides"],"111":["Evidence Seizure","Capture physical records proving enemy or corporate wrongdoing"],"112":["Meeting Engagement","Defeat or drive back an opposing force encountered unexpectedly"],"113":["Running Battle","Fight across changing terrain while both forces are in motion"],"114":["Rearguard Action","Sacrifice time and territory to allow friendly units to escape"],"115":["Spoiling Attack","Attack an enemy concentration before it can launch its planned offensive"],"116":["Relief of a Siege","Break an enemy blockade around a friendly position"],"117":["Siege Operations","Gradually eliminate defenses around an entrenched objective"],"118":["Combat Search and Rescue","Locate and extract survivors while hostile forces close in"],"119":["Battlefield Cleanup","Eliminate mines, unexploded ordnance, or abandoned hostile equipment"],"120":["Training Exercise","Conduct a simulated battle with victory objectives and limited damage"],"121":["Trial of Possession","Fight a Clan-style challenge over ownership of territory or equipment"]};

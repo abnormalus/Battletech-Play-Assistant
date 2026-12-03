@@ -2,7 +2,7 @@
 'use strict';
 const fields = {
  force: [['name','Force name'],['commander','Commanding officer'],['scale','Scale','number'],['bv','Available BV','number'],['bsp','Battlefield Support Points','number']],
- contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea']],
+ contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea'],['chainName','Chain name'],['chainPart','Chapter','number'],['chainTotal','Total chapters','number'],['chainCarryover','Incoming battlefield effects','textarea']],
  employment: [['employer','Employer'],['unit','Unit'],['assignment','Assignment'],['forces','Forces committed'],['from','Start date','date'],['until','End date','date'],['location','Reporting location'],['transport','Transportation coverage %','number'],['pay','Monthly remuneration SP','number'],['support','Support and repairs'],['salvage','Salvage terms'],['command','Command rights'],['terms','Additional terms','textarea'],['employerSignature','Employer signatory'],['unitSignature','Unit signatory']],
  roster: [['unit','Unit / variant'],['bv','Battle Value','number'],['scrap','Scrap value SP','number'],['abilities','Unit abilities'],['damage','Damage','textarea'],['repair','Repair status'],['notes','In-play notes','textarea']],
  pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Existing ability notes','textarea'],['legacySpaSlots','Existing noted ability count','number'],['legacySpaPoints','Existing noted SPA points','number']],
@@ -74,6 +74,62 @@ function contractKey(contract) {
   .map(key=>contract[key]||''));
 }
 function activeContract(){return state.history.findLast(entry=>!entry.resolution);}
+const chainFields=['chainName','chainPart','chainTotal','chainCarryover'];
+const defenseOutcomes={
+ 'Complete success':'Designated enemy aerospace defenses are unavailable.',
+ 'Partial success':'Some enemy aerospace defenses remain operational.',
+ 'Temporary suppression':'Friendly aerospace support is available during a limited window.',
+ 'Capture intact':'The employer acquires functioning defensive assets.',
+ 'Failure':'The enemy retains its air-defense network.'
+};
+function contractChain(contract){
+ const name=String(contract.chainName||'').trim();
+ const part=Number(contract.chainPart),total=Number(contract.chainTotal);
+ return name&&Number.isInteger(part)&&Number.isInteger(total)&&part>=1&&part<=total&&total>=2&&total<=99?{name,part,total}:null;
+}
+function chainTitle(contract){
+ const chain=contractChain(contract);
+ return chain?chain.name+' · Chapter '+chain.part+' / '+chain.total:'';
+}
+function defenseEffects(resolution){
+ if(!resolution)return '';
+ return [defenseOutcomes[resolution.airDefenseOutcome],resolution.radarDisabled?'Designated enemy radar detection and spotting are unavailable.':'',resolution.airDefenseNotes].filter(Boolean).join(' ');
+}
+function nextChapter(entry){
+ if(!entry?.resolution)return null;
+ const chain=contractChain(entry.contract);
+ if(!chain||chain.part>=chain.total)return null;
+ const effect=defenseEffects(entry.resolution)||('Previous contract outcome: '+entry.resolution.outcome+'. '+entry.resolution.notes).trim();
+ return {version:1,chainName:chain.name,chainPart:String(chain.part+1),chainTotal:String(chain.total),chainCarryover:
+  (entry.company?entry.company+' · ':'')+entry.contract.name+'\n'+effect};
+}
+async function copyChapter(record){
+ const text=JSON.stringify(record);
+ try{await navigator.clipboard.writeText(text);notify('Chapter handoff copied. Paste it from Contract chain in the next company.');}
+ catch{prompt('Copy this chapter handoff for the next company.',text);}
+}
+function applyChapter(data){
+ if(activeContract()){notify('Resolve the active contract before applying a chapter handoff.');return;}
+ if(data?.version!==1||!contractChain(data)){notify('Choose a valid chapter handoff.');return;}
+ const values=Object.fromEntries(chainFields.map(key=>[key,String(data[key]??'').slice(0,key==='chainCarryover'?12000:120)]));
+ Object.assign(state.contract,values);
+ active='contract';save();render();notify('Chapter handoff applied. Load or edit the next contract before signing.');
+}
+function chainControls(){
+ return '<details class="sheet"'+(state.contract.chainName?' open':'')+'><summary>Contract chain</summary>'+
+  '<div class="fields">'+fields.contract.filter(([key])=>chainFields.includes(key)&&key!=='chainCarryover').map(field=>control('contract',field)).join('')+'</div>'+
+  control('contract',fields.contract.find(([key])=>key==='chainCarryover'))+
+  '<button type="button" data-action="import-chapter">Paste chapter handoff</button></details>';
+}
+function chainHistory(entry){
+ const title=chainTitle(entry.contract),effect=defenseEffects(entry.resolution),next=nextChapter(entry);
+ const index=state.history.indexOf(entry);
+ return (title?'<p><strong>'+esc(title)+'</strong></p>':'')+
+  (entry.contract.chainCarryover?'<details><summary>Incoming battlefield effects</summary><pre>'+esc(entry.contract.chainCarryover)+'</pre></details>':'')+
+  (effect?'<p><strong>Air-defense carryover</strong> · '+esc(effect)+'</p>':'')+
+  (next?'<div class="actions"><button type="button" data-action="continue-chain" data-index="'+index+'">Set up next chapter</button>'+
+   '<button type="button" data-action="copy-chapter" data-index="'+index+'">Copy chapter handoff</button></div>':'');
+}
 function signContract() {
  if(activeContract()){notify('Resolve the active contract before signing another.');return;}
  if(!state.contract.name?.trim()||!state.contract.employer?.trim()){
@@ -82,6 +138,7 @@ function signContract() {
  const budget=currentNegotiation();
  if(budget&&!budget.valid){notify('Adjust the negotiation steps before signing.');return;}
  const contract=applyNegotiatedTerms(state.contract,state.draft);
+ if(chainFields.slice(0,3).some(key=>contract[key])&&!contractChain(contract)){notify('Enter a chain name and a chapter within the total before signing.');return;}
  if(!contract.scale?.trim())contract.scale=String(companyFinances(state).scale);
  const offerId=state.draft?.id;
  const key=contractKey(contract);
@@ -142,7 +199,7 @@ function renderMissionObjectives(entry){
  const achieved=goals.filter(goal=>goal.status==='Achieved').length;
  return '<details open><summary>Mission objectives · '+(achieved===goals.length?'All objectives achieved':achieved+' / '+goals.length+' achieved')+'</summary>'+
   missionGoal(entry,mission.primary,'primary',allPrimary)+
-  mission.secondaries.map((goal,slot)=>missionGoal(entry,goal,'secondary',(goal.id.startsWith('twist-')?[goal,...options.filter(option=>!used.has(option.id))]:options.filter(option=>option.id===goal.id||!used.has(option.id))),slot)).join('')+
+  mission.secondaries.map((goal,slot)=>missionGoal(entry,goal,'secondary',(/^(?:twist-|air-)/.test(goal.id)?[goal,...options.filter(option=>!used.has(option.id))]:options.filter(option=>option.id===goal.id||!used.has(option.id))),slot)).join('')+
   (!entry.resolution&&mission.secondaries.length<5&&options.some(option=>!used.has(option.id))?
    '<button type="button" data-action="add-secondary">Add secondary objective</button>':'')+
   (entry.resolution?'':'<label>Mission modifier<select data-mission-modifier><option value="">None</option>'+
@@ -264,13 +321,14 @@ function signedContractPrint(entry){
   '<h1>'+esc(contract.name)+'</h1><p><strong>Contract scale '+esc(scale)+'</strong> · Signed contract'+
   '</p><p><strong>Campaign date</strong> · '+esc(printCampaignDate(entry)||'Not set')+'</p>'+
   '<p>'+esc(entry.company||agreement.unit||'')+(entry.startMonth?' · Start month '+esc(entry.startMonth):'')+'</p>'+
-  group('Signed terms',terms(contract,fields.contract,['name','scale','brief','planning','starting','reputation']))+
+  group('Signed terms',terms(contract,fields.contract,['name','scale','brief','planning','starting','reputation',...chainFields]))+
+  group('Contract chain',block(chainTitle(contract))+block(contract.chainCarryover))+
   group('Mission briefing',block(brief.brief))+
   group('Mission objectives',objectives,'objectives')+
   group('Mission planning',block(brief.planning))+
   group('Employment agreement',terms(agreement,fields.employment,repeated),'agreement')+
   (resolution?group('Recorded resolution',block(resolution.outcome+(resolution.month?' · Month '+resolution.month:'')+
-    ' · Settlement '+fmt.format(resolution.paid)+' SP · Scrap proceeds '+fmt.format(resolution.scrap)+' SP · Reputation '+fmt.format(resolution.rep))+block(resolution.notes)):'')+
+    ' · Settlement '+fmt.format(resolution.paid)+' SP · Scrap proceeds '+fmt.format(resolution.scrap)+' SP · Reputation '+fmt.format(resolution.rep)) +block(resolution.notes)+block(defenseEffects(resolution))):'')+
   gm+'</main></body></html>';
 }
 function openSignedContractPrint(entry){
@@ -300,7 +358,7 @@ function renderHistory() {
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+(entry.resolution.month?' · Month '+entry.resolution.month:'')+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
     (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
-    renderMissionObjectives(entry)+renderMissionTwist(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+
+    chainHistory(entry)+renderMissionObjectives(entry)+renderMissionTwist(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+
     (c.planning?'<details><summary>Mission planning</summary><pre>'+esc(c.planning)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
@@ -313,7 +371,10 @@ function cleanResolution(value,allowUnknownMonth=false) {
  const month=Number.isSafeInteger(value?.month)&&value.month>0?value.month:undefined;
  if(!outcomes.includes(value?.outcome)||(!month&&!allowUnknownMonth))return undefined;
  return {outcome:value.outcome,month,paid:Math.max(0,numeric(value.paid)),
-  scrap:Math.max(0,numeric(value.scrap)),rep:numeric(value.rep),notes:String(value.notes??'').slice(0,12000)};
+  scrap:Math.max(0,numeric(value.scrap)),rep:numeric(value.rep),notes:String(value.notes??'').slice(0,12000),
+  airDefenseOutcome:Object.hasOwn(defenseOutcomes,value.airDefenseOutcome)?value.airDefenseOutcome:undefined,
+  radarDisabled:value.radarDisabled===true||value.radarDisabled==='on'?true:undefined,
+  airDefenseNotes:typeof value.airDefenseNotes==='string'?value.airDefenseNotes.trim().slice(0,1200):undefined};
 }
 function spActivityLog(){
  const rows=state.ledger.filter(row=>Object.hasOwn(spEvents,row.kind)).reverse();
@@ -460,6 +521,7 @@ function openResolution() {
  const dialog=$('#resolveContract');
  const form=dialog.querySelector('form[data-resolution]');
  form.reset();
+ form.querySelector('#air-defense-settlement').open=Boolean(ContractBoard.airOperation(resolvingContract.contract.action));
  const status=resolvingContract.objectives?.primary.status;
  if(status==='Failed')form.elements.outcome.value='Failed';
  dialog.querySelector('[data-contract-name]').textContent=resolvingContract.contract.name+' · Month '+state.month;
@@ -747,9 +809,9 @@ function render() {
  } else if(active==='pilots'){
    panel.innerHTML=renderPilots();
  } else if(active==='contract'){
-   panel.innerHTML=campaignTimePanel()+'<section class="sheet"><h2>Company finances</h2><p id="companyFinances"></p></section><section class="sheet"><div class="section-head"><h2>Mercenary contract record</h2><button class="primary" data-action="sign-contract">Sign contract</button></div><div class="fields">'+fields.contract.filter(([key])=>key!=='brief'&&key!=='planning').map(field=>control('contract',field)).join('')+'</div></section>'+
-    '<section class="sheet">'+control('contract',fields.contract.find(([key])=>key==='brief'))+
-    '<details><summary>Mission planning</summary>'+control('contract',fields.contract.find(([key])=>key==='planning'))+'</details></section>'+negotiationPanel()+'<section class="sheet"><div class="section-head"><h2>Financial ledger</h2><button class="primary" data-action="add" data-group="ledger">Add transaction</button></div><p>Coverage and payments add to the balance. Enter costs as positive amounts to subtract them.</p>'+
+   panel.innerHTML=campaignTimePanel()+'<section class="sheet"><h2>Company finances</h2><p id="companyFinances"></p></section><section class="sheet"><div class="section-head"><h2>Mercenary contract record</h2><button class="primary" data-action="sign-contract">Sign contract</button></div><div class="fields">'+fields.contract.filter(([key])=>key!=='brief'&&key!=='planning'&&!chainFields.includes(key)).map(field=>control('contract',field)).join('')+'</div></section>'+
+    '<section class="sheet"><button type="button" data-action="mark-global">Mark contract global</button>'+control('contract',fields.contract.find(([key])=>key==='brief'))+
+    '<details><summary>Mission planning</summary>'+control('contract',fields.contract.find(([key])=>key==='planning'))+'</details></section>' +chainControls()+negotiationPanel()+'<section class="sheet"><div class="section-head"><h2>Financial ledger</h2><button class="primary" data-action="add" data-group="ledger">Add transaction</button></div><p>Coverage and payments add to the balance. Enter costs as positive amounts to subtract them.</p>'+
      (state.ledger.length?'<div class="ledger"><table><thead><tr>'+fields.ledger.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'<th scope="col">Balance</th><th scope="col">Actions</th></tr></thead><tbody>'+
        state.ledger.map((row,index)=>'<tr>'+fields.ledger.map(field=>'<td>'+control('ledger',field,index)+'</td>').join('')+'<td data-balance="'+index+'"></td><td><button data-action="remove" data-group="ledger" data-index="'+index+'">Remove</button></td></tr>').join('')+'</tbody></table></div>':'<p>No transactions recorded.</p>')+'</section>';
  } else {
@@ -931,6 +993,25 @@ $('#panel').addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button) return;
  const {action,group,index}=button.dataset;
+ if(action==='view-local-contracts'){contractView='local';render();return;}
+ if(action==='view-global-contracts'){contractView='global';readGlobalContracts();return;}
+ if(action==='load-global-contract'){loadGlobalContract(Number(index));return;}
+ if(action==='open-skies'){loadOpenSkies();return;}
+ if(action==='mark-global'){
+  if(activeContract()){notify('Only unsigned contracts can be marked global.');return;}
+  const negotiation=currentNegotiation();
+  if(negotiation&&!negotiation.valid){notify('Adjust negotiation steps before sharing this offer.');return;}
+  publishGlobalContracts([applyNegotiatedTerms(state.contract,state.draft)],false);return;
+ }
+ if(action==='continue-chain'){applyChapter(nextChapter(state.history[Number(index)]));return;}
+ if(action==='copy-chapter'){
+  const record=nextChapter(state.history[Number(index)]);if(record)copyChapter(record);return;
+ }
+ if(action==='import-chapter'){
+  const raw=prompt('Paste the chapter handoff from the previous company.');
+  if(raw)try{applyChapter(JSON.parse(raw));}catch{notify('The chapter handoff is not valid JSON.');}
+  return;
+ }
  if(action==='print-contract'){openSignedContractPrint(state.history[Number(index)]);return;}
  if(action==='roll-mission-twist'){
   const entry=activeContract();
@@ -1111,6 +1192,78 @@ window.addEventListener('beforeinstallprompt',event=>{event.preventDefault();ins
 $('#install').addEventListener('click',async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;$('#install').hidden=true;}});
 if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>notify('Offline installation is unavailable on this connection.'));
 
+let contractView='local';
+let globalContracts=[];
+let globalContractRepo;
+let globalBusy=false;
+let globalStatus='';
+let globalRange={min:'1',max:'3'};
+function sharedTerms(source){
+ if(!source||typeof source!=='object'||Array.isArray(source))return null;
+ const excluded=['starting','reputation'];
+ const result=Object.fromEntries(fields.contract.flatMap(([key])=>{
+  const value=source[key];
+  return excluded.includes(key)||!['number','string'].includes(typeof value)?[]:[[key,String(value).slice(0,12000)]];
+ }));
+ return result.name?.trim()&&result.employer?.trim()?result:null;
+}
+function offerTerms(o){
+ return {name:o.type===o.mission?o.type:o.type+' — '+o.mission,employer:o.employer,action:o.type,location:o.destination,
+  scale:String(o.scale),base:String(o.base),baseSP:String(o.monthly),months:String(o.months),
+  support:String(o.support),supportMode:o.supportMode,supportSP:'',transport:String(o.transportation),transportSP:String(o.coveredTravel),
+  salvage:o.salvageMode==='Exchange'?'':String(o.salvage),salvageMode:o.salvageMode,salvageSP:'',command:o.command,
+  brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o)};
+}
+async function readGlobalContracts(){
+ const repo=companyRepo;
+ if(!repo){globalContracts=[];globalStatus='Connect GitHub to view global contracts.';if(active==='board')render();return;}
+ if(globalBusy)return;
+ globalBusy=true;globalStatus='Loading global contracts…';if(active==='board')render();
+ try{
+  const offers=await repo.listGlobalContracts();
+  if(repo!==companyRepo)return;
+  globalContractRepo=repo;
+  globalContracts=offers.map(sharedTerms).filter(Boolean);
+  globalStatus=globalContracts.length?globalContracts.length+' global contracts available.':'No global contracts published yet.';
+ }catch(error){globalStatus=error.message;}
+ finally{globalBusy=false;if(active==='board')render();}
+}
+async function publishGlobalContracts(offers,showList){
+ const repo=companyRepo;
+ if(!repo){notify('Connect GitHub to publish global contracts.');return;}
+ if(globalBusy){notify('A global contracts operation is already running.');return;}
+ const payload=offers.map(sharedTerms);
+ if(payload.some(offer=>!offer)){notify('Enter a contract name and employer before publishing.');return;}
+ globalBusy=true;
+ globalStatus='Publishing to private GitHub…';
+ if(active==='board')render();else notify(globalStatus);
+ try{
+  await repo.publishGlobalContracts(payload);
+  if(repo!==companyRepo)return;
+  notify(payload.length===1?'Contract marked global.':payload.length+' global contracts published.');
+  if(showList){active='board';contractView='global';}
+ }catch(error){globalStatus=error.message;notify(error.message);return;}
+ finally{globalBusy=false;if(active==='board')render();}
+ if(showList)await readGlobalContracts();
+}
+function loadGlobalContract(index){
+ if(activeContract()){notify('Resolve the active contract before opening a global offer.');return;}
+ const contract=companyRepo===globalContractRepo?globalContracts[index]:null;
+ if(!contract)return;
+ if(!confirm('Load this global contract as the current company’s unsigned draft?'))return;
+ const {starting,reputation}=state.contract;
+ const chain=contract.chainName?{}:Object.fromEntries(chainFields.map(key=>[key,state.contract[key]]));
+ state.contract={...chain,...contract,starting,reputation};state.draft=null;active='contract';save();render();
+ notify('Global contract loaded as a local draft.');
+}
+function loadOpenSkies(){
+ if(activeContract()){notify('Resolve the active contract before opening this scenario.');return;}
+ if(!confirm('Load Open the Skies as the current unsigned contract?'))return;
+ const {starting,reputation}=state.contract;
+ state.contract={starting,reputation,name:'Open the Skies',employer:'Planetary liberation force',action:'Open Landing Corridor',scale:'2',
+  brief:'Difficulty: Moderate\nPrimary objective: Disable designated AA and AD assets.\nA planetary liberation force needs a safe DropShip approach.\n\nEnemy support (125 BSP): Heavy Aerospace Defense (19), Light Aerospace Defense (12), Heavy AA Gun Emplacement (17), AA Missile Emplacement (20), Quad ML Turret (16), LRM Carrier – 3055 (27), and Foot Infantry ×2 (14). Excludes defending BattleMechs and scenario objectives.\n\nAdditional objectives: Radar Installation, ECM Installation, Turret Power Generator, and Aerospace Defense Control Center. The GM identifies linked assets before deployment. Destroy or disable the defenses, cut their power, or capture their control center as the scenario permits.'};
+ state.draft=null;active='contract';save();render();
+}
 function boardOffers() {
  const published=state.board.published;
  return published?ContractBoard.fromSeed(published.options,missionCatalog,published.seed):[];
@@ -1144,11 +1297,26 @@ function renderBoard() {
  '<form id="boardForm"><div class="fields"><label>Current system<input name="system" maxlength="80" value="'+esc(config.system||'')+'" placeholder="Current system"></label>'+
  '<label>Force Scale<input name="scale" type="number" min="1" max="100" step="1" required value="'+scale+'"></label>'+
  '<label>Travel mix<select name="traveling">'+Array.from({length:9},(_,i)=>travel(i+1)).join('')+'</select></label>'+
+ '<label>Offer mix<select name="family"><option value="standard">Standard</option><option value="air-defense"'+(config.family==='air-defense'?' selected':'')+'>Air-defense operations</option></select></label>'+
+ '<label>Global minimum scale<input name="minScale" type="number" min="1" max="100" value="'+esc(globalRange.min)+'"></label>'+
+ '<label>Global maximum scale<input name="maxScale" type="number" min="1" max="100" value="'+esc(globalRange.max)+'"></label>'+
  '<label>Travel costs<select name="model"><option value="standard">Standard transit</option><option value="jumps"'+(config.model==='jumps'?' selected':'')+'>Estimate by jumps</option></select></label></div>'+
- '<div class="actions board-actions"><button class="primary" type="submit">Publish 10 contracts</button>'+(offers.length?'<button type="button" data-action="export-board">Download board</button>':'')+'</div></form>'+
+ '<div class="actions board-actions"><button class="primary" type="submit" name="destination" value="local">Generate contracts</button><button type="submit" name="destination" value="global">Generate global contracts</button><button type="button" data-action="open-skies">Load Open the Skies example</button>'+(offers.length?'<button type="button" data-action="export-board">Download board</button>':'')+'</div></form>'+
  '<p class="board-note">Terms use the Mercenaries Contract Steps Table. The generator chooses the offer mix, fictional destinations and scenarios. Jump counts are estimates for campaign planning.</p></section>'+
- '<div class="section-head"><h2 id="publishedBoard">'+stamp+'</h2></div>'+
- (offers.length?'<p>Projected base net includes maintenance and uncovered travel for the full paid term. Combat pay, repair costs and salvage vary with play.</p><div class="offer-grid">'+offers.map(offerCard).join('')+'</div>':'');
+ '<section class="sheet"><div class="actions"><button type="button" data-action="view-local-contracts" aria-pressed="'+(contractView==='local')+'">Local</button>'+
+ '<button type="button" data-action="view-global-contracts" aria-pressed="'+(contractView==='global')+'">Global</button></div></section>'+
+ (contractView==='global'?renderGlobalOffers():('<div class="section-head"><h2 id="publishedBoard">'+stamp+'</h2></div>'+
+ (offers.length?'<p>Projected base net includes maintenance and uncovered travel for the full paid term. Combat pay, repair costs and salvage vary with play.</p><div class="offer-grid">'+offers.map(offerCard).join('')+'</div>':'')));
+}
+function renderGlobalOffers(){
+ const offers=companyRepo&&companyRepo===globalContractRepo?globalContracts:[];
+ return '<section class="sheet"><div class="section-head"><h2>Global contracts</h2><button type="button" data-action="view-global-contracts">Refresh</button></div>'+
+  '<p role="status">'+esc(globalStatus)+'</p></section><div class="offer-grid">'+offers.map((offer,index)=>
+   '<article class="offer"><h3>'+esc(offer.name)+'</h3><p>'+esc(offer.employer)+' · '+esc(offer.location||'')+' · Scale '+esc(offer.scale||'Unspecified')+'</p>'+
+   (chainTitle(offer)?'<p>'+esc(chainTitle(offer))+'</p>':'')+
+   (offer.chainCarryover?'<details><summary>Incoming battlefield effects</summary><pre>'+esc(offer.chainCarryover)+'</pre></details>':'')+
+   (offer.brief?'<details><summary>Mission briefing</summary><pre>'+esc(offer.brief)+'</pre></details>':'')+
+   '<button type="button" data-action="load-global-contract" data-index="'+index+'">Load global contract</button></article>').join('')+'</div>';
 }
 function downloadFile(name,type,content) {
  const url=URL.createObjectURL(new Blob([content],{type}));
@@ -1173,11 +1341,7 @@ function loadOffer(index) {
  if(state.history.some(entry=>entry.offerId===id)){notify('This offer is already in MSRB History.');return;}
  const existing=Object.entries(state.contract).some(([key,value])=>!['starting','reputation'].includes(key)&&value!=='');
  if(existing&&!confirm('Replace the current contract terms with this offer? The roster, ledger, and starting balances will stay as they are.')) return;
- state.contract={...state.contract,name:o.type+' — '+o.mission,employer:o.employer,action:o.type,location:o.destination,
-  scale:String(o.scale),base:String(o.base),baseSP:String(o.monthly),months:String(o.months),
-  support:String(o.support),supportMode:o.supportMode,supportSP:'',transport:String(o.transportation),transportSP:String(o.coveredTravel),
-  salvage:o.salvageMode==='Exchange'?'':String(o.salvage),salvageMode:o.salvageMode,salvageSP:'',command:o.command,
-  brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o)};
+ state.contract={...state.contract,...offerTerms(o)};
  state.draft={id,base:{...o.steps},steps:{...o.steps},scale:o.scale,grossTravel:o.grossTravel,travels:o.travels};
  active='contract';save();render();notify('Offer loaded. Negotiate the terms, then sign to log it.');
  BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});
@@ -1226,10 +1390,21 @@ $('#panel').addEventListener('submit',event=>{
   if(!name||state.formations.length>=1000)return;
   state.formations.push({id:crypto.randomUUID(),name});save();render();return;
  }
- if(event.target.id!=='boardForm') return;
+ if(event.target.id!=='boardForm')return;
  event.preventDefault();
- if(state.board.published&&!confirm('Replace the ten offers currently on the board?')) return;
- const options=ContractBoard.settings(Object.fromEntries(new FormData(event.target)));
+ const data=Object.fromEntries(new FormData(event.target));
+ if(event.submitter?.value==='global'){
+  const min=Number(data.minScale),max=Number(data.maxScale);
+  if(!Number.isInteger(min)||!Number.isInteger(max)||min<1||max>100||min>max){notify('Enter a global scale range from 1 to 100 with minimum at or below maximum.');return;}
+  globalRange={min:String(min),max:String(max)};
+  const options=ContractBoard.settings(data);
+  const offers=ContractBoard.fromSeed(options,missionCatalog,Math.floor(Math.random()*4294967296));
+  publishGlobalContracts(offers.map(offerTerms),true);return;
+ }
+ if(state.board.published&&!confirm('Replace the ten local offers currently on the board?'))return;
+ const {minScale,maxScale,...local}=data;
+ const options=ContractBoard.settings(local);
+ contractView='local';
  state.board={options,published:{options,seed:Math.floor(Math.random()*4294967296)}};
  save();render();$('#publishedBoard')?.scrollIntoView({block:'nearest'});
  notify('Published ten contracts on this device.');
