@@ -96,6 +96,7 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 .bsp-thumb small{color:#ff9ca3;font-weight:700;font-size:.65rem}
 .bsp-expended{opacity:.68}
 .bsp-dialog{max-width:640px}
+.bsp-dialog .bsp-card-body{margin-top:.75rem}
 .bsp-detail{background:#191419;border-top:4px solid #d74354;padding:.8rem;border-radius:8px}
 .bsp-detail .bsp-thumb{display:inline-grid;vertical-align:middle;width:76px;height:65px}
 .bsp-category{display:inline-block;color:#ff8792;margin:.3rem .7rem;font-weight:700}
