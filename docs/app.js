@@ -111,7 +111,9 @@ function missionGoal(entry,goal,tier,options,slot=0){
  if(!goal)return '<section><h4>'+label+'</h4>'+choice+'</section>';
  const target=goal.title+' '+goal.condition+' '+(parameters['Target type']||'');
  const kind=/\b(?:ecm|radar|active probe)\b/i.test(target)?'Target Installations':/bridge|crossing/i.test(target)?'Target Bridges':/buildings?|installation|industrial facility/i.test(target)?'Target Buildings':'';
- const refs=kind?'<details><summary>'+kind+' cards</summary><div class="actions">'+BattlefieldSupport.objectiveCards(kind).map(card=>
+ const named=BattlefieldSupport.objectiveCards().filter(card=>target.toLowerCase().includes(card.name.replace(/^Objective: /,'').toLowerCase()));
+ const referenceCards=named.length?named:kind?BattlefieldSupport.objectiveCards(kind):[];
+ const refs=referenceCards.length?'<details><summary>Objective cards</summary><div class="actions">'+referenceCards.map(card=>
   '<button type="button" data-bsp-card="'+esc(card.id)+'">'+esc(card.name)+'</button>').join('')+'</div></details>':'';
  const editor=entry.resolution?'':'<form data-mission-goal="'+tier+'" data-objective-slot="'+slot+'"><div class="fields">'+
   '<label>Completion condition<textarea name="condition" maxlength="1500" required>'+esc(goal.condition)+'</textarea></label>'+
