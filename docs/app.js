@@ -497,7 +497,7 @@ function cleanResolution(value,allowUnknownMonth=false) {
   airDefenseOutcome:Object.hasOwn(defenseOutcomes,value.airDefenseOutcome)?value.airDefenseOutcome:undefined,
   radarDisabled:value.radarDisabled===true||value.radarDisabled==='on'?true:undefined,
   airDefenseNotes:typeof value.airDefenseNotes==='string'?value.airDefenseNotes.trim().slice(0,1200):undefined,
-  militiaSurvivors:Number.isInteger(value.militiaSurvivors)&&value.militiaSurvivors>=0&&value.militiaSurvivors<=3?value.militiaSurvivors:undefined,
+  militiaSurvivors:Number.isInteger(value.militiaSurvivors)&&value.militiaSurvivors>=0&&value.militiaSurvivors<=ContractBoard.militiaUnitLimit(100)?value.militiaSurvivors:undefined,
   prototypeDisposition:typeof value.prototypeDisposition==='string'?value.prototypeDisposition.slice(0,300):undefined};
 }
 function spActivityLog(){

@@ -745,7 +745,9 @@ const catalog=[...aerospaceDefenseAssets,...antiAircraftAssets,...targetBuilding
    if(event.target.id==='bsp-deployment-form'){
     event.preventDefault();
     const result=readDeployment(event.target);
-    if(result.militia&&result.scale<result.militia.units.length){$('#bsp-deployment-summary').textContent='Choose a scale of at least '+result.militia.units.length+' for this militia detachment.';return;}
+    if(result.militia&&result.militia.units.length>ContractBoard.militiaUnitLimit(result.scale)){
+     $('#bsp-deployment-summary').textContent='This scale cannot deploy all '+result.militia.units.length+' militia ’Mechs.';return;
+    }
     if(result.deployed>result.maxBV){$('#bsp-deployment-summary').textContent='Deployment exceeds '+money(result.maxBV)+' BV.';return;}
     Object.assign(selected(),{scale:result.scale,units:result.units.map(unit=>unit.id),pilots:result.units.map(unit=>unit.pilot?.id).filter(Boolean),deployed:result.deployed,budget:result.allowance,confirmed:true});
     $('#bsp-deployment').close();active='bsp';save();renderCampaign();
