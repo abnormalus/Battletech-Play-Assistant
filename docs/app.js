@@ -961,15 +961,63 @@ async function showRemoteCompanies() {
   if(!rows.length){list.textContent='No XML companies yet. Close this panel and use Save to create one.';return;}
   list.replaceChildren();
   for(const row of rows){
-   const button=document.createElement('button');
-   button.type='button';
-   button.textContent=row.name;
-   button.title=row.folder;
-   if(rows.filter(other=>other.name===row.name).length>1)button.textContent=row.folder;
-   button.addEventListener('click',()=>loadRemoteCompany(row.path));
-   list.append(button);
+   const backup=document.createElement('details');
+   const title=document.createElement('summary');
+   title.textContent=row.name+(syncBase(row.path)?' · Current':'');
+   const actions=document.createElement('div');
+   actions.className='actions';
+   for(const [action,label] of Object.entries({open:'Open',overwrite:'Overwrite with current company',duplicate:'Duplicate',rename:'Rename',delete:'Delete'})){
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=label;
+    button.addEventListener('click',()=>action==='open'?loadRemoteCompany(row.path):manageCompanyBackup(action,row));
+    actions.append(button);
+   }
+   backup.append(title,actions);
+   list.append(backup);
   }
  }catch(error){if(repo===companyRepo){list.textContent='Could not list GitHub companies.';syncStatus(error.message);}}
+}
+async function manageCompanyBackup(action,row){
+ const repo=companyRepo;
+ if(!repo||syncBusy){syncStatus('Wait for the current GitHub operation to finish.');return;}
+ let destination;
+ if(action==='rename'||action==='duplicate'){
+  const answer=prompt(action==='rename'?'New backup name':'Name for the duplicate',action==='rename'?row.name:row.name+' - copy');
+  if(answer===null)return;
+  const name=cleanSaveName(answer);
+  if(!name){syncStatus('Enter a backup name.');return;}
+  destination='companies/'+name+'/company.xml';
+  if(destination===row.path){syncStatus('Choose a different backup name.');return;}
+ }
+ if(action==='delete'&&!confirm('Delete the GitHub backup “'+row.name+'”? The local company will stay on this device.'))return;
+ if(action==='overwrite'&&!confirm('Replace “'+row.name+'” with the current local company and link future saves to that backup?'))return;
+ clearTimeout(syncTimer);syncBusy=true;
+ try{
+  syncStatus('Updating GitHub backup…');
+  const result=await repo.manage(action,row,destination,action==='overwrite'?CompanyXML.write(state):undefined);
+  if(repo===companyRepo){
+   const base=syncBase(row.path);
+   if(action==='delete'&&base)detachCompany();
+   if(action==='rename'&&base){syncConfig.remote={...base,path:destination};storeSyncConfig();}
+   if(action==='overwrite'){
+    syncConfig.remote=result;delete syncConfig.pendingPath;syncBlocked=false;storeSyncConfig();
+   }
+  }
+  syncStatus({delete:'GitHub backup deleted.',rename:'GitHub backup renamed.',duplicate:'GitHub backup duplicated.',overwrite:'GitHub backup overwritten and linked.'}[action]);
+ }catch(error){syncStatus(error.message);}
+ finally{syncBusy=false;showRemoteCompanies();scheduleCompanySync();}
+}
+function startCompany(){
+ if(syncBusy){syncStatus('Wait for the current GitHub operation to finish.');return;}
+ const name=prompt('Name of the new mercenary company');
+ if(name===null||!name.trim())return;
+ if(!confirm('Start “'+name.trim().slice(0,120)+'”? The current company will be kept as the previous local copy.'))return;
+ keepPreviousCompany();
+ delete syncConfig.pendingPath;detachCompany();
+ state=fresh();state.force.name=name.trim().slice(0,120);active='mechs';
+ save(false);render();$('#companyDialog').close();
+ syncStatus('New company started locally. Use Save to back it up to GitHub.');
 }
 async function loadRemoteCompany(path) {
  if(syncBusy||!companyRepo)return;
@@ -1100,6 +1148,7 @@ $('#companyAuto').addEventListener('change',event=>{
  if(syncConfig.auto)scheduleCompanySync();else clearTimeout(syncTimer);
 });
 $('#companyLoad').addEventListener('click',showCompanyDialog);
+$('#companyNew').addEventListener('click',startCompany);
 $('#companySave').addEventListener('click',()=>syncCompany(true));
 $('#companySaveAs').addEventListener('click',()=>{
  $('#saveMenu').open=false;

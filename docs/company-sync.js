@@ -116,16 +116,49 @@ class PrivateCompanyRepository {
    if(!match)return [];
    const folder=match[1];
    const name=folder;
-   return [{path:'companies/'+item.path,name,folder}];
+   return [{path:'companies/'+item.path,name,folder,sha:item.sha}];
   }).sort((a,b)=>a.name.localeCompare(b.name)||a.folder.localeCompare(b.folder));
  }
- async read(path){
+ async read(path,ref){
   if(!/^companies\/([^/]+)\/company\.xml$/i.test(path))throw Error('Choose an XML company file.');
   try{
-   const file=await this.api('/contents/'+this.path(path));
+   const file=await this.api('/contents/'+this.path(path)+(ref?'?ref='+encodeURIComponent(ref):''));
    if(file.type!=='file'||file.encoding!=='base64'||file.size>CompanyXML.MAX_BYTES)throw Error('Choose a company XML file up to 750 KB.');
    return {sha:file.sha,bytes:CompanyXML.fromBase64(file.content)};
   }catch(error){if(error.status===404)return null;throw error;}
+ }
+ async manage(action,row,destination,bytes){
+  await this.verify();
+  // Read from a fixed commit so rename can update both paths atomically.
+  const branch=await this.api('/git/ref/heads/'+this.path(this.branch));
+  const parent=branch.object.sha;
+  const source=await this.read(row.path,parent);
+  if(!source||source.sha!==row.sha)throw Error('This backup changed. Review the refreshed list and try again.');
+  if(destination&&await this.read(destination,parent))throw Error('That backup name already exists.');
+  const request=(path,method,body)=>this.api('/contents/'+this.path(path),{
+   method,body:JSON.stringify({message:action+' Mercenaries company backup',branch:this.branch,...body})
+  });
+  if(action==='delete'){
+   await request(row.path,'DELETE',{sha:source.sha});return;
+  }
+  if(action==='overwrite'){
+   const hash=await CompanyXML.hash(bytes);
+   const saved=await request(row.path,'PUT',{sha:source.sha,content:CompanyXML.toBase64(bytes)});
+   return {repoId:this.id,path:row.path,sha:saved.content.sha,hash};
+  }
+  if(action==='duplicate'){
+   await request(destination,'PUT',{content:CompanyXML.toBase64(source.bytes)});return;
+  }
+  if(action!=='rename')throw Error('Unknown company backup action.');
+  const commit=await this.api('/git/commits/'+parent);
+  const next=await this.api('/git/trees',{method:'POST',body:JSON.stringify({base_tree:commit.tree.sha,tree:[
+   {path:row.path,mode:'100644',type:'blob',sha:null},
+   {path:destination,mode:'100644',type:'blob',sha:source.sha}
+  ]})});
+  const renamed=await this.api('/git/commits',{method:'POST',body:JSON.stringify({
+   message:'Rename Mercenaries company backup',tree:next.sha,parents:[parent]
+  })});
+  await this.api('/git/refs/heads/'+this.path(this.branch),{method:'PATCH',body:JSON.stringify({sha:renamed.sha,force:false})});
  }
  async exchange(base,path,bytes,allowCreate){
   await this.verify();
