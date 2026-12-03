@@ -104,7 +104,10 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
  byId.set('asset-demolisher-heavy-tank-card',byId.get('asset-demolisher'));
  const referenceCards=catalog.filter(card=>card.checkTable||card.abilities);
  const supportCatalog=catalog.filter(card=>!card.checkTable&&!card.abilities);
- const types=[...new Set(supportCatalog.map(card=>card.kind))].sort();
+ const objectiveVisibilityKey='mercenaries-hide-bsp-objectives';
+ let hideObjectives=false;
+ try{hideObjectives=localStorage.getItem(objectiveVisibilityKey)==='true';}catch{}
+ const catalogCards=()=>hideObjectives?supportCatalog.filter(card=>!card.printOnly):supportCatalog;
  const categoryGroups=[
   ['air','Air assets'],['tanks','Tanks'],['objectives','All objectives'],['homebrew','Homebrew']
  ];
@@ -255,11 +258,21 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
  let includeReferences=false;
  const roles=['Ambusher','Brawler','Fire Support','Juggernaut','Missile Boat','Scout','Skirmisher','Sniper','Striker','Transport'];
  let role='';
- function shown(card){
+ function matchesCatalogFilters(card){
   const normalized=[card.name,card.kind,card.role,card.homebrew?'Homebrew':'',card.faction,card.weapon,card.specials,card.missionFunction,card.abilities?.flat().join(' '),card.costs?.join(' ')].filter(Boolean).join(' ').toLowerCase();
   return (!filter||normalized.includes(filter.trim().toLowerCase()))&&
-   inCategory(card,kind)&&(!role||card.role===role)&&(scope==='all'||(card.printOnly?scope==='objectives':scope===(card.strike?'strikes':'assets')))&&
+   (!role||card.role===role)&&(scope==='all'||(card.printOnly?scope==='objectives':scope===(card.strike?'strikes':'assets')))&&
    (!affordable||card.costs?.some(cost=>cost<=remaining()));
+ }
+ function shown(card){return inCategory(card,kind)&&matchesCatalogFilters(card);}
+ function categoryOptions(){
+  const available=catalogCards().filter(matchesCatalogFilters);
+  const types=[...new Set(available.map(card=>card.kind))].sort();
+  const groups=categoryGroups.filter(([id])=>available.some(card=>inCategory(card,id)));
+  const options=[...groups,...types.map(type=>[type,type])];
+  if(kind&&!options.some(([id])=>id===kind))kind='';
+  return '<option value="">All categories</option>'+options.map(([id,label])=>
+   '<option value="'+esc(id)+'"'+(kind===id?' selected':'')+'>'+esc(label)+'</option>').join('');
  }
  function money(value){return fmt.format(value);}
  const vehicleIcons={
@@ -348,6 +361,37 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
   'objective-bridge-heavy':[778,14,352,340],
   'objective-bridge-hardened':[1147,14,351,340]
  };
+ const updatedObjectiveIcons={
+  "objective-turret-control-center":[519,14,249,239],
+  "objective-command-center":[772,14,249,239],
+  "objective-hardened-command-center":[772,14,249,239],
+  "objective-intelligence-archive":[1022,14,249,239],
+  "objective-research-laboratory":[1275,14,249,239],
+  "objective-hardened-research-laboratory":[1275,14,249,239],
+  "objective-battlemech-factory":[12,263,249,239],
+  "objective-vehicle-repair-facility":[268,263,249,239],
+  "objective-battlemech-repair-facility":[268,263,249,239],
+  "objective-fuel-depot":[519,263,249,239],
+  "objective-ammunition-depot":[772,263,249,239],
+  "objective-supply-warehouse":[1022,263,249,239],
+  "objective-surface-mine":[1275,263,249,239],
+  "objective-mining-headframe":[1275,263,249,239],
+  "objective-hydroelectric-dam":[12,508,249,239],
+  "objective-fusion-power-plant":[268,508,249,239],
+  "objective-hardened-power-plant":[268,508,249,239],
+  "objective-bridge-standard":[519,508,249,239],
+  "objective-railway-bridge":[519,508,249,239],
+  "objective-tunnel-entrance":[772,508,249,239],
+  "objective-hardened-tunnel-entrance":[772,508,249,239],
+  "objective-military-gate":[1022,508,249,239],
+  "objective-prison-compound":[1275,508,249,239],
+  "objective-dropship-landing-pad":[12,756,249,239],
+  "objective-spaceport-terminal":[268,756,249,239],
+  "objective-cargo-container":[519,756,249,239],
+  "objective-escape-pod":[772,756,249,239],
+  "objective-downed-battlemech":[1022,756,249,239],
+  "objective-downed-dropship":[1275,756,249,239]
+ };
  const objectiveIcons={
   "objective-communications-tower":[894,818,210,110],
   "objective-military-communications-array":[5,226,217,126],
@@ -413,11 +457,12 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
   const building=buildingIcons[card.id];
   const vtol=vtolIcons[card.id];
   const bridge=bridgeIcons[card.id];
-  const installation=objectiveIcons[card.id]||(card.kind==='Target Installations'?(card.specials.includes('ECM')?[1324,630,210,111]:[231,226,221,125]):null);
-  const bounds=installation||bridge||vtol||building||support||vehicle||turret;
+  const updatedObjective=updatedObjectiveIcons[card.id]||(card.kind==='Target Installations'?(card.specials.includes('ECM')?[12,14,249,239]:[268,14,249,239]):null);
+  const installation=objectiveIcons[card.id];
+  const bounds=updatedObjective||installation||bridge||vtol||building||support||vehicle||turret;
   if(!bounds)return '';
   const [x,y,width,height]=bounds;
-  const file=installation?'bsp-installation-icons.webp':bridge?'bsp-bridge-icons.webp':vtol?'bsp-vtol-icons.webp':building?'bsp-building-icons.webp':support?'bsp-support-icons.webp':vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons-v2.webp';
+  const file=updatedObjective?'bsp-objective-icons-v2.webp':installation?'bsp-installation-icons.webp':bridge?'bsp-bridge-icons.webp':vtol?'bsp-vtol-icons.webp':building?'bsp-building-icons.webp':support?'bsp-support-icons.webp':vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons-v2.webp';
   const url=new URL(file,document.baseURI).href;
   return '<span class="bsp-thumb bsp-art" aria-hidden="true"><img alt="" src="'+esc(url)+'" style="width:'+
    ((vtol?1619:1536)/width*100)+'%;height:'+((vtol?971:1024)/height*100)+'%;left:'+(-x/width*100)+'%;top:'+(-y/height*100)+'%"></span>';
@@ -433,7 +478,7 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
   return card.costs?(card.costs.length>1?card.costs[0]+' / '+card.costs[1]+' BSP':card.costs[0]+' BSP'):'Set mission cost';
  }
  function resultCards(){
-  const matches=supportCatalog.filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
+  const matches=catalogCards().filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
   return matches.length?matches.map(card=>'<button type="button" class="bsp-tile" data-bsp-card="'+card.id+'">'+face(card)+
    '<span><strong>'+esc(card.name)+'</strong><small>'+esc(card.kind+(card.role?' · '+card.role:''))+'</small><small>'+esc(costs(card))+'</small></span></button>').join(''):
    '<p>No support matches these filters.</p>';
@@ -460,11 +505,11 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
    '<section class="sheet"><div class="section-head"><h2>Mission loadout</h2><button type="button" data-bsp-print="loadout"'+(mission.entries.length?'':' disabled')+'>Print loadout</button></div><div class="bsp-grid">'+loadout()+'</div></section>'+
    '<section class="sheet"><h2>Support catalog</h2><div class="fields">'+
    '<label>Search assets and strikes<input type="search" id="bsp-search" value="'+esc(filter)+'"></label>'+
-   '<label>Support<select id="bsp-scope">'+[['all','All support'],['assets','Assets'],['strikes','Strikes'],['objectives','Objectives & references']].map(([id,label])=>
+   '<label>Support<select id="bsp-scope">'+[['all','All support'],['assets','Assets'],['strikes','Strikes'],...(!hideObjectives?[['objectives','Objectives']]:[])].map(([id,label])=>
      '<option value="'+id+'"'+(scope===id?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
-   '<label>Category<select id="bsp-kind"><option value="">All categories</option>'+[...categoryGroups,...types.map(type=>[type,type])].map(([id,label])=>
-     '<option value="'+esc(id)+'"'+(kind===id?' selected':'')+'>'+esc(label)+'</option>').join('')+'</select></label>'+
+   '<label>Category<select id="bsp-kind">'+categoryOptions()+'</select></label>'+ 
    '<label>Battlefield role<select id="bsp-role"><option value="">All roles</option>'+roles.map(name=>'<option'+(role===name?' selected':'')+'>'+name+'</option>').join('')+'</select></label>'+
+   '<label class="inline-check"><input type="checkbox" id="bsp-hide-objectives" '+(hideObjectives?'checked':'')+'> Hide objectives</label>'+
    '<label class="inline-check"><input type="checkbox" id="bsp-affordable" '+(affordable?'checked':'')+'> Within remaining BSP</label>'+
    '</div><div class="actions bsp-print-actions" id="bsp-print-actions">'+printControls()+'</div><div id="bsp-results" class="bsp-grid">'+resultCards()+'</div></section>';
  }
@@ -578,7 +623,8 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
    else printSelection.add(openCard.id);
    show(openCard,openEntry);
   }else{
-   const matches=action==='all'?supportCatalog:action==='category'?supportCatalog.filter(card=>inCategory(card,kind)):action==='role'?supportCatalog.filter(card=>card.role===role):supportCatalog.filter(shown);
+   const available=catalogCards();
+   const matches=action==='all'?available:action==='category'?available.filter(card=>inCategory(card,kind)):action==='role'?available.filter(card=>card.role===role):available.filter(shown);
    for(const card of matches)printSelection.add(card.id);
   }
   refreshPrintControls();
@@ -614,6 +660,8 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
   save();
  }
  function updateCatalog(){
+  const picker=$('#bsp-kind');
+  if(picker){picker.innerHTML=categoryOptions();picker.value=kind;}
   const list=$('#bsp-results');if(list)list.innerHTML=resultCards();refreshPrintControls();
  }
  function add(card,grade,manualCost){
@@ -629,6 +677,16 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
    if(event.target.id==='bsp-search'){filter=event.target.value;updateCatalog();}
   });
   document.addEventListener('change',event=>{
+   if(event.target.id==='bsp-hide-objectives'){
+    hideObjectives=event.target.checked;
+    try{localStorage.setItem(objectiveVisibilityKey,String(hideObjectives));}catch{}
+    if(hideObjectives){
+     if(scope==='objectives')scope='all';
+    }
+    $('#panel').innerHTML=render();
+    $('#bsp-hide-objectives').focus();
+    return;
+   }
    if(event.target.id==='bsp-include-references'){
     includeReferences=event.target.checked;
     refreshPrintControls();
