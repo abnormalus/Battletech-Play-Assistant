@@ -109,7 +109,7 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
  try{hideObjectives=localStorage.getItem(objectiveVisibilityKey)==='true';}catch{}
  const catalogCards=()=>hideObjectives?supportCatalog.filter(card=>!card.printOnly):supportCatalog;
  const categoryGroups=[
-  ['air','Air assets'],['tanks','Tanks'],['objectives','All objectives'],['homebrew','Homebrew']
+  ['air','Air assets'],['tanks','Tanks'],['objectives','Objectives'],['homebrew','Homebrew']
  ];
  function inCategory(card,category){
   if(!category)return true;
@@ -267,7 +267,7 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
  function shown(card){return inCategory(card,kind)&&matchesCatalogFilters(card);}
  function categoryOptions(){
   const available=catalogCards().filter(matchesCatalogFilters);
-  const types=[...new Set(available.map(card=>card.kind))].sort();
+  const types=[...new Set(available.filter(card=>!card.printOnly).map(card=>card.kind))].sort();
   const groups=categoryGroups.filter(([id])=>available.some(card=>inCategory(card,id)));
   const options=[...groups,...types.map(type=>[type,type])];
   if(kind&&!options.some(([id])=>id===kind))kind='';
