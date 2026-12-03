@@ -285,7 +285,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
  }
  function costs(card){
   if(card.printOnly)return card.checkTable||card.abilities?'Reference card':'Objective';
-  return card.costs?(card.costs.length>1?card.costs[0]+' / “'+card.costs[1]+'” BSP':card.costs[0]+' BSP'):'Set mission cost';
+  return card.costs?(card.costs.length>1?card.costs[0]+' / '+card.costs[1]+' BSP':card.costs[0]+' BSP'):'Set mission cost';
  }
  function resultCards(){
   const matches=supportCatalog.filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
@@ -323,7 +323,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
    '<label class="inline-check"><input type="checkbox" id="bsp-affordable" '+(affordable?'checked':'')+'> Within remaining BSP</label>'+
    '</div><div class="actions bsp-print-actions" id="bsp-print-actions">'+printControls()+'</div><div id="bsp-results" class="bsp-grid">'+resultCards()+'</div></section>';
  }
- function facts(card,entry){
+ function facts(card,entry,shopping=false){
   if(card.abilities)return '<dl class="bsp-abilities">'+card.abilities.map(([name,rule])=>'<div><dt>'+esc(name)+'</dt><dd>'+esc(rule)+'</dd></div>').join('')+'</dl>';
   if(card.checkTable){
    const rows=[['Below threshold','—'],['Threshold–10','+0'],['11–20','+1'],['21–30','+2'],['31–40','+3'],['41–50','+4'],['51–60','+5'],['61–70','+6'],['71–80','+7']];
@@ -331,7 +331,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
     rows.map(([damage,modifier])=>'<tr><td>'+esc(damage)+'</td><td>'+esc(modifier)+'</td></tr>').join('')+'</tbody></table>';
   }
   const stats=card.strike?[['BSP cost',card.costs[0]],['BV equivalent',card.bv],['Target number',card.tn],['Damage',card.dv]]:
-   [['Normal BSP',card.costs?.[0]],['Veteran BSP',card.costs?.[1]===undefined?undefined:'“'+card.costs[1]+'”'],['Allocated BSP',entry?.cost],
+   [[shopping?'Regular BSP':'Normal BSP',card.costs?.[0]],['Veteran BSP',shopping||card.costs?.[1]===undefined?card.costs?.[1]:'“'+card.costs[1]+'”'],['Allocated BSP',entry?.cost],
     ['Movement',card.mp],['TMM',card.tmm],['Short / medium / long',card.range],['Skill',entry?card.skill?.split('/')[entry.grade]||card.skill:card.skill],
     ['Damage',card.dv],['Destroy check',card.dc],['Damage threshold',card.th],['Tech base',card.faction],['Weapons',card.weapon],['Firing arc',card.arc],['Ammunition',card.ammo]];
   return '<dl class="bsp-facts">'+stats.filter(([,value])=>value!==undefined&&value!==null).map(([label,value])=>
@@ -442,7 +442,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
   const dialog=document.querySelector('#bsp-dialog');
   const body=dialog.querySelector('.bsp-card-body');
   dialog.querySelector('h2').textContent=card.name;
-  body.innerHTML='<article class="bsp-detail'+(card.homebrew?' homebrew':'')+'">'+(card.homebrew?homebrewLabel:'')+face(card)+'<p class="bsp-category">'+esc(card.kind)+'</p>'+(card.role?'<p><strong>'+esc(card.role)+'</strong> · '+esc(roleSources[card.roleStatus])+'</p>':'')+facts(card,entry)+
+  body.innerHTML='<article class="bsp-detail'+(card.homebrew?' homebrew':'')+'">'+(card.homebrew?homebrewLabel:'')+face(card)+'<p class="bsp-category">'+esc(card.kind)+'</p>'+(card.role?'<p><strong>'+esc(card.role)+'</strong> · '+esc(roleSources[card.roleStatus])+'</p>':'')+facts(card,entry,!entry)+
    (card.specials&&card.specials!=='—'?'<p><strong>Specials</strong> '+esc(card.specials)+'</p>':'')+
    (card.notes?'<p>'+esc(card.notes)+'</p>':'')+'</article>';
   if(entry){
@@ -451,11 +451,13 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
     '<button class="primary" data-bsp-use '+(left?'':'disabled')+'>'+(uses(card)>1?'Spend one grouping':card.strike?'Expend strike':'Expend asset')+'</button>'+
     (entry.used?'<button data-bsp-undo>Undo use</button>':'<button data-bsp-remove>Remove from loadout</button>')+'</div>');
   }else if(!card.printOnly){
-   const selectable=card.costs?.length>1;
-   const grades=selectable?'<label>Skill tier<select name="grade"><option value="0">Normal</option><option value="1">Veteran</option></select></label>':'';
    const fallback=card.costs?'':'<label>Mission BSP cost<input name="cost" type="number" min="0" max="100000" step="1" required></label><small>The reference provides PV but no mission BSP price for this asset.</small>';
-   body.insertAdjacentHTML('beforeend','<form id="bsp-purchase" class="bsp-card-actions">'+grades+fallback+
-    '<p>Remaining budget <strong>'+money(remaining())+' BSP</strong></p><button class="primary" type="submit">Add to mission loadout</button></form>');
+   const buttons=card.costs?.length>1?
+    '<fieldset><legend>Recruit as</legend><div class="actions">'+card.costs.map((cost,grade)=>
+     '<button type="submit" name="grade" value="'+grade+'">'+(grade===0?'Regular':'Veteran')+' · '+money(cost)+' BSP</button>').join('')+'</div></fieldset>':
+    '<button class="primary" type="submit">Add to mission loadout</button>';
+   body.insertAdjacentHTML('beforeend','<form id="bsp-purchase" class="bsp-card-actions">'+fallback+
+    '<p>Remaining budget <strong>'+money(remaining())+' BSP</strong></p>'+buttons+'</form>');
   }
   body.insertAdjacentHTML('beforeend','<div class="actions bsp-print-actions"><button type="button" data-bsp-print="card">Print card</button><button type="button" data-bsp-print="toggle">'+(printSelection.has(card.id)?'Remove from print selection':'Add to print selection')+'</button></div>');
   if(!dialog.open)dialog.showModal();
@@ -513,7 +515,7 @@ const catalog=[...targetBuildings,...abilityReferences,{"name":"Elemental","kind
     selected().name=String(data.get('name')).trim();selected().budget=next;
     refresh();return;
    }
-   const grade=data.get('grade')==='1'?1:0;
+   const grade=event.submitter?.value==='1'?1:0;
    const entered=data.get('cost');
    const cost=typeof entered==='string'&&entered.trim()?Number(entered):NaN;
    if(!add(openCard,grade,cost)){
