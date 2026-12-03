@@ -146,6 +146,14 @@ function renderMissionObjectives(entry){
    MissionObjectives.modifiers.map(([name])=>'<option'+(name===mission.modifier?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>')+
   (modifier?'<p>'+esc(modifier.join(' · '))+'</p>':'')+'</details>';
 }
+function renderMissionTwist(entry){
+ if(!entry.twist&&entry!==activeContract())return '';
+ const data=entry.twist?MissionObjectives.twistDetails(entry.twist):null;
+ return '<details id="mission-twist-'+state.history.indexOf(entry)+'"><summary>Mission twist · GM view</summary>'+
+  (data?'<h4>'+esc(data.title)+'</h4>'+data.effects.map(([,title,effect])=>'<p><strong>'+esc(title)+'</strong> · '+esc(effect)+'</p>').join('')+
+   (data.trigger?'<p><strong>Suggested reveal condition</strong> · '+esc(data.trigger)+' · '+esc(data.condition)+'</p>':''):'')+
+  (entry.resolution?'':'<button type="button" data-action="roll-mission-twist">'+(data?'Reroll mission twist':'Generate mission twist')+'</button>')+'</details>';
+}
 function renderHistory() {
  const money=(v,suffix)=>v==null||v===''?'':fmt.format(numeric(v))+suffix;
  const list=state.history.slice().reverse().map(entry=>{
@@ -159,7 +167,7 @@ function renderHistory() {
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+(entry.resolution.month?' · Month '+entry.resolution.month:'')+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
     (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
-    renderMissionObjectives(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
+    renderMissionObjectives(entry)+renderMissionTwist(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
   campaignTimePanel()+spActivityLog()+(list||'<p>Sign a contract from the Contract sheet to start the company’s history.</p>');
@@ -459,7 +467,7 @@ function validated(source) {
      return {signedAt,offerId:typeof entry.offerId==='string'?entry.offerId.slice(0,60):undefined,
        contract,agreement:values(entry.agreement??{},'employment'),company:String(entry.company||'').slice(0,12000),
        startMonth:Number.isSafeInteger(start)&&start>0?start:1,
-        resolution,objectives:MissionObjectives.restore(entry.objectives),
+        resolution,objectives:MissionObjectives.restore(entry.objectives),twist:MissionObjectives.restoreTwist(entry.twist),
         deployedPilots:Array.isArray(entry.deployedPilots)?entry.deployedPilots.filter(id=>typeof id==='string').slice(0,1000):[],
         supportPlan:entry.supportPlan?BattlefieldSupport.restore({plan:entry.supportPlan}).plan:undefined,
         training:Array.isArray(entry.training)?entry.training.filter(row=>row&&(['gunnery','piloting'].includes(row.skill)||typeof row.ability==='string')).slice(0,1000).map(row=>({pilotId:String(row.pilotId||''),name:String(row.name||'').slice(0,120),skill:row.skill,ability:typeof row.ability==='string'?row.ability.slice(0,250):undefined,abilityId:typeof row.abilityId==='string'?row.abilityId.slice(0,100):undefined,before:numeric(row.before),after:numeric(row.after),cost:numeric(row.cost),deployed:row.deployed===true})):[],
@@ -784,6 +792,15 @@ $('#panel').addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button) return;
  const {action,group,index}=button.dataset;
+ if(action==='roll-mission-twist'){
+  const entry=activeContract();
+  if(!entry)return;
+  if(entry.twist&&!confirm('Replace the saved mission twist with a new roll?'))return;
+  entry.twist=MissionObjectives.rollTwist();save();render();
+  const section=$('#mission-twist-'+state.history.indexOf(entry));
+  section.open=true;section.querySelector('summary').focus();
+  return;
+ }
  if(action==='add-secondary'){
   const entry=activeContract(),mission=entry?.objectives;
   if(!mission||mission.secondaries.length>=5)return;

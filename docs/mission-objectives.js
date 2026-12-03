@@ -309,6 +309,155 @@ const MissionObjectives=(()=>{
   }
   return restore({primary:goal,secondaries});
  }
+ const twistTable=[
+  ["T001","Outdated intelligence","The primary objective has been relocated to another building."],
+  ["T002","Underestimated defenses","Additional turrets or bunkers are present."],
+  ["T003","Unexpected garrison","Additional enemy units are present."],
+  ["T004","Overestimated opposition","The defending force is considerably weaker than expected."],
+  ["T005","False objective","The reported objective is a decoy."],
+  ["T006","Hidden reserves","An additional enemy formation is concealed from initial intelligence."],
+  ["T007","Misidentified equipment","Enemy units are different variants than reported."],
+  ["T008","Unexpected technology","The enemy possesses unexpectedly advanced equipment."],
+  ["T009","Incorrect terrain intelligence","A reported road, bridge or crossing is unusable."],
+  ["T010","Compromised intelligence","The enemy knows the mercenaries' intended approach."],
+  ["T011","Moving objective","The target is being transported to another location."],
+  ["T012","Objective evacuation","Enemy forces are preparing to evacuate the objective."],
+  ["T013","Multiple genuine objectives","More than one potential objective location contains valuable assets."],
+  ["T014","Oversized prototype","The objective requires heavier recovery equipment than expected."],
+  ["T015","Damaged objective","The objective cannot move under its own power."],
+  ["T016","Additional passengers","The HVT has additional personnel requiring evacuation."],
+  ["T017","Fragmented intelligence","Multiple locations contain different portions of the required information."],
+  ["T018","Unexpected recovery opportunity","An additional valuable asset is discovered near the primary objective."],
+  ["T019","Imminent demolition","The enemy intends to destroy the objective rather than surrender it."],
+  ["T020","Objective already secured","A third party has possession of the objective."],
+  ["T021","Uncooperative HVT","The target refuses evacuation without additional personnel or equipment."],
+  ["T022","Misidentified target","The supposed prototype or HVT is not what the employer described."],
+  ["T023","Hidden storage","The objective is located in a concealed portion of the facility."],
+  ["T024","Abandoned objective","The defenders have abandoned the objective to protect another location."],
+  ["T025","Unexpected cargo","The recovered asset contains additional valuable material."],
+  ["T026","Enemy counterattack","Defenders abandon their positions and launch an offensive."],
+  ["T027","Fighting withdrawal","Enemy units begin withdrawing while protecting an asset."],
+  ["T028","Unexpected surrender","A designated enemy unit offers to surrender."],
+  ["T029","Enemy desertion","Part of the opposing force abandons the battlefield."],
+  ["T030","Enemy infighting","Elements of the opposing force turn against each other."],
+  ["T031","Inexperienced commander","The enemy formation is poorly coordinated."],
+  ["T032","Veteran commander","The enemy force demonstrates unusually effective coordination."],
+  ["T033","Enemy salvage attempt","Enemy recovery assets arrive to retrieve damaged equipment."],
+  ["T034","Enemy rescue operation","The enemy prioritizes recovering a downed pilot or commander."],
+  ["T035","Defensive redeployment","Enemy units relocate to protect a newly threatened objective."],
+  ["T036","Enemy morale collapse","Enemy morale deteriorates earlier than expected."],
+  ["T037","Rearguard action","Part of the enemy force remains behind to cover a withdrawal."],
+  ["T038","Enemy offensive elsewhere","Some defenders are recalled to another battlefield."],
+  ["T039","Unexpected enemy support","Enemy artillery, air or vehicle support becomes available."],
+  ["T040","Enemy logistical failure","Designated enemy units begin with existing damage or reduced ammunition."],
+  ["T041","Rival mercenary company","Another mercenary force is pursuing the same objective."],
+  ["T042","Opportunistic raiders","An unrelated raiding force enters the area."],
+  ["T043","Local militia","Local defenders intervene to protect their community."],
+  ["T044","Corporate security","A corporation deploys forces to protect its property."],
+  ["T045","Unexpected Clan presence","A Clan formation has interests in the area."],
+  ["T046","Local resistance","Local personnel offer information or assistance."],
+  ["T047","Friendly reconnaissance team","Friendly scouts provide additional intelligence."],
+  ["T048","Neutral salvage team","A recovery team is attempting to collect battlefield salvage."],
+  ["T049","Disputed ownership","Another faction claims ownership of the objective."],
+  ["T050","Unanticipated ceasefire","One faction requests a temporary cessation of hostilities."],
+  ["T051","Friendly mercenary arrival","Another contracted company arrives to assist."],
+  ["T052","Unaffiliated civilian convoy","A civilian convoy unexpectedly enters the battlefield."],
+  ["T053","Refugee evacuation","Civilians attempt to leave the combat area."],
+  ["T054","Independent bounty hunter","A third party is pursuing a specific enemy pilot or commander."],
+  ["T055","Unexpected witnesses","Neutral observers document the mercenaries' conduct."],
+  ["T056","Expanded contract","The employer offers additional payment for a new objective."],
+  ["T057","Revised priorities","The employer changes which asset is most important."],
+  ["T058","Emergency evacuation","The employer requests immediate extraction of additional personnel."],
+  ["T059","Preserve the facility","A previously expendable structure must now be preserved for a bonus."],
+  ["T060","Undisclosed employer interests","The employer has another reason for targeting the installation."],
+  ["T061","Employer misinformation","The employer knowingly provided incomplete intelligence."],
+  ["T062","Equipment failure","Employer-provided equipment arrives damaged or unreliable."],
+  ["T063","Additional support authorized","The employer provides unexpected battlefield support."],
+  ["T064","Salvage bonus authorized","The employer offers additional salvage rights for a specific objective."],
+  ["T065","Capture preference","The employer offers a bonus for capturing rather than destroying an asset."],
+  ["T066","Contract cancellation","The employer requests withdrawal with payment based on progress."],
+  ["T067","Emergency deadline","Another event creates a new urgency to complete the contract."],
+  ["T068","Employer under attack","The employer's nearby assets require assistance."],
+  ["T069","Communications interruption","The employer becomes temporarily unavailable."],
+  ["T070","Unexpected employer generosity","An additional payment is offered for completing an existing objective."],
+  ["T071","Damaged bridge","A designated crossing is unusable."],
+  ["T072","Industrial accident","A portion of the industrial complex becomes hazardous."],
+  ["T073","Structural collapse","An existing damaged building collapses."],
+  ["T074","Deteriorating weather","Applicable existing weather rules become relevant."],
+  ["T075","Reduced visibility","Smoke, dust or fog affects the battlefield."],
+  ["T076","Power failure","Powered infrastructure and applicable facility equipment cease operating."],
+  ["T077","Abandoned defenses","Previously active enemy emplacements are found abandoned."],
+  ["T078","Discovered defensive works","Additional prepared defensive positions are discovered."],
+  ["T079","Undisclosed minefields","Pre-existing minefields are encountered."],
+  ["T080","Unexpected route","A previously unknown crossing or access route is discovered."],
+  ["T081","Compromised extraction zone","The designated extraction zone becomes unavailable."],
+  ["T082","Alternative extraction zone","A more favorable extraction location becomes available."],
+  ["T083","Industrial fire","A fire begins in a designated facility."],
+  ["T084","Damaged mission equipment","An unattended mission asset is discovered damaged."],
+  ["T085","Environmental hazard discovered","A previously unreported terrain hazard is identified."],
+  ["T086","Valuable abandoned BattleMech","A repairable BattleMech is discovered."],
+  ["T087","Abandoned combat vehicle","A recoverable vehicle is discovered."],
+  ["T088","Unexpected Lostech","A previously unknown technological asset is discovered."],
+  ["T089","Valuable intelligence cache","Intelligence reveals potential future contracts."],
+  ["T090","Spare parts warehouse","Additional repair components are available for recovery."],
+  ["T091","Advanced weapons cache","Valuable weapons become available as salvage."],
+  ["T092","Enemy defector","An enemy pilot or technician offers to defect."],
+  ["T093","Potential recruit","A skilled pilot or technician becomes available for hire."],
+  ["T094","Enemy equipment surrender","Enemy personnel offer to surrender valuable equipment intact."],
+  ["T095","Additional employer bonus","The employer offers payment for an optional recovery opportunity."],
+  ["T096","Friendly reinforcements","Friendly units arrive earlier than expected."],
+  ["T097","Additional transport","A usable transport becomes available."],
+  ["T098","Valuable supply cache","Supplies can be recovered for additional SP."],
+  ["T099","Strategic discovery","Intelligence identifies another valuable installation."],
+  ["T100","Employer recommendation","Mission success creates a new employer relationship or contract opportunity."]
+ ];
+ const triggers=[
+  ["Deployment","During initial battlefield setup."],
+  ["First contact","When enemy forces are first encountered."],
+  ["First objective investigated","When the first eye marker is resolved."],
+  ["Objective discovered","When the genuine objective is identified."],
+  ["Objective recovered","When the objective is collected."],
+  ["Extraction begins","When the recovery unit begins withdrawing."],
+  ["Designated turn","At a predetermined turn."],
+  ["Enemy losses","When a predetermined enemy loss threshold is reached."],
+  ["Friendly losses","When a predetermined friendly loss threshold is reached."],
+  ["Enemy commander lost","When the enemy commander is eliminated or captured."],
+  ["Designated building approached","When friendly units approach a particular structure."],
+  ["Designated building destroyed","When a particular structure is destroyed."],
+  ["Reinforcements arrive","When a reinforcement event occurs."],
+  ["Mission completion","During post-battle recovery or debriefing."]
+ ];
+ const twistTypes=['No twist','Minor complication','Major complication','Unexpected opportunity','Mixed opportunity and complication'];
+ const majorTwists=new Set([2,3,5,6,8,9,10,12,14,16,19,20,21,22,26,30,32,39,41,42,44,45,49,56,57,58,61,66,67,68,71,73,76,79,81,83,85]);
+ const opportunities=new Set([4,18,24,25,28,29,36,38,46,47,50,51,63,64,65,70,77,80,82]);
+ const twistRank=id=>{const rank=Number(id.slice(1));return rank>=86||opportunities.has(rank)?3:majorTwists.has(rank)?2:1;};
+ function rollTwist(){
+  const roll=Math.random();
+  const type=roll<.40?0:roll<.65?1:roll<.75?2:roll<.90?3:4;
+  if(!type)return {type,ids:[],trigger:'',condition:''};
+  const pickByRank=rank=>pick(twistTable.filter(([id])=>twistRank(id)===rank))[0];
+  const ids=type===4?[pickByRank(3),pickByRank(pick([1,2]))]:[pickByRank(type)];
+  const [trigger,description]=pick(triggers);
+  const suggestions={
+   'Designated turn':'At the start of Turn '+pick([3,4,5])+'.',
+   'Enemy losses':'After the enemy loses at least 25% of its starting units.',
+   'Friendly losses':'After the friendly force loses at least 25% of its starting units.',
+   'Designated building approached':'When a friendly unit comes within two hexes of a building the GM designates before deployment.'
+  };
+  return {type,ids,trigger,condition:suggestions[trigger]||description};
+ }
+ function restoreTwist(raw){
+  if(!Number.isInteger(raw?.type)||!twistTypes[raw.type])return undefined;
+  if(!raw.type)return {type:0,ids:[],trigger:'',condition:''};
+  const ids=Array.isArray(raw.ids)?[...new Set(raw.ids.filter(id=>twistTable.some(row=>row[0]===id)))]:[];
+  if(ids.length!==(raw.type===4?2:1)||!triggers.some(([name])=>name===raw.trigger))return undefined;
+  return {type:raw.type,ids,trigger:raw.trigger,condition:limited(raw.condition,400)||triggers.find(([name])=>name===raw.trigger)[1]};
+ }
+ function twistDetails(saved){
+  if(!saved.type)return {title:'Perfectly accurate intelligence, no twist at all.',effects:[],trigger:'',condition:''};
+  return {title:twistTypes[saved.type],effects:saved.ids.map(id=>twistTable.find(row=>row[0]===id)).filter(Boolean),
+   trigger:saved.trigger,condition:saved.condition};
+ }
  const byId=id=>maps.get(id);
- return {fields,modifiers,primary,statuses,candidates,restore,generate,byId};
+ return {fields,modifiers,primary,statuses,candidates,restore,generate,byId,rollTwist,restoreTwist,twistDetails};
 })();
