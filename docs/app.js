@@ -2,7 +2,7 @@
 'use strict';
 const fields = {
  force: [['name','Force name'],['commander','Commanding officer'],['scale','Scale','number'],['bv','Available BV','number'],['bsp','Battlefield Support Points','number']],
- contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea']],
+ contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea']],
  employment: [['employer','Employer'],['unit','Unit'],['assignment','Assignment'],['forces','Forces committed'],['from','Start date','date'],['until','End date','date'],['location','Reporting location'],['transport','Transportation coverage %','number'],['pay','Monthly remuneration SP','number'],['support','Support and repairs'],['salvage','Salvage terms'],['command','Command rights'],['terms','Additional terms','textarea'],['employerSignature','Employer signatory'],['unitSignature','Unit signatory']],
  roster: [['unit','Unit / variant'],['bv','Battle Value','number'],['scrap','Scrap value SP','number'],['abilities','Unit abilities'],['damage','Damage','textarea'],['repair','Repair status'],['notes','In-play notes','textarea']],
  pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Existing ability notes','textarea'],['legacySpaSlots','Existing noted ability count','number'],['legacySpaPoints','Existing noted SPA points','number']],
@@ -201,7 +201,8 @@ function renderHistory() {
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+(entry.resolution.month?' · Month '+entry.resolution.month:'')+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
     (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
-    renderMissionObjectives(entry)+renderMissionTwist(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
+    renderMissionObjectives(entry)+renderMissionTwist(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+
+    (c.planning?'<details><summary>Mission planning</summary><pre>'+esc(c.planning)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
   campaignTimePanel()+spActivityLog()+(list||'<p>Sign a contract from the Contract sheet to start the company’s history.</p>');
@@ -530,7 +531,7 @@ function control(group, [key,label,type='text'], index) {
  const data = 'data-group="'+group+'" data-key="'+key+'"'+(index===undefined?'':' data-index="'+index+'"');
  const value=esc(row[key]);
  const locked=group==='contract'&&state.draft&&['scale','base','baseSP','support','supportMode','transport','transportSP','salvage','salvageMode','command'].includes(key);
- const input=type==='textarea'?'<textarea '+data+' maxlength="12000">'+value+'</textarea>':'<input '+data+' type="'+type+'"'+(type==='number'?' step="any"':'')+' value="'+value+'"'+(locked?' readonly':'')+'>';
+ const input=type==='textarea'?'<textarea '+data+' maxlength="12000"'+(group==='contract'&&key==='brief'?' rows="12"':'')+'>'+value+'</textarea>':'<input '+data+' type="'+type+'"'+(type==='number'?' step="any"':'')+' value="'+value+'"'+(locked?' readonly':'')+'>';
  const field='<label>'+label+input+'</label>';
  return group==='roster'&&key==='unit'?'<div>'+field+'<div class="roster-unit-matches" aria-live="polite"></div></div>':field;
 }
@@ -644,7 +645,9 @@ function render() {
  } else if(active==='pilots'){
    panel.innerHTML=renderPilots();
  } else if(active==='contract'){
-   panel.innerHTML=campaignTimePanel()+'<section class="sheet"><h2>Company finances</h2><p id="companyFinances"></p></section><section class="sheet"><div class="section-head"><h2>Mercenary contract record</h2><button class="primary" data-action="sign-contract">Sign contract</button></div><div class="fields">'+inputs('contract')+'</div></section>'+negotiationPanel()+'<section class="sheet"><div class="section-head"><h2>Financial ledger</h2><button class="primary" data-action="add" data-group="ledger">Add transaction</button></div><p>Coverage and payments add to the balance. Enter costs as positive amounts to subtract them.</p>'+
+   panel.innerHTML=campaignTimePanel()+'<section class="sheet"><h2>Company finances</h2><p id="companyFinances"></p></section><section class="sheet"><div class="section-head"><h2>Mercenary contract record</h2><button class="primary" data-action="sign-contract">Sign contract</button></div><div class="fields">'+fields.contract.filter(([key])=>key!=='brief'&&key!=='planning').map(field=>control('contract',field)).join('')+'</div></section>'+
+    '<section class="sheet">'+control('contract',fields.contract.find(([key])=>key==='brief'))+
+    '<details><summary>Mission planning</summary>'+control('contract',fields.contract.find(([key])=>key==='planning'))+'</details></section>'+negotiationPanel()+'<section class="sheet"><div class="section-head"><h2>Financial ledger</h2><button class="primary" data-action="add" data-group="ledger">Add transaction</button></div><p>Coverage and payments add to the balance. Enter costs as positive amounts to subtract them.</p>'+
      (state.ledger.length?'<div class="ledger"><table><thead><tr>'+fields.ledger.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'<th scope="col">Balance</th><th scope="col">Actions</th></tr></thead><tbody>'+
        state.ledger.map((row,index)=>'<tr>'+fields.ledger.map(field=>'<td>'+control('ledger',field,index)+'</td>').join('')+'<td data-balance="'+index+'"></td><td><button data-action="remove" data-group="ledger" data-index="'+index+'">Remove</button></td></tr>').join('')+'</tbody></table></div>':'<p>No transactions recorded.</p>')+'</section>';
  } else {
@@ -1067,7 +1070,7 @@ function loadOffer(index) {
   scale:String(o.scale),base:String(o.base),baseSP:String(o.monthly),months:String(o.months),
   support:String(o.support),supportMode:o.supportMode,supportSP:'',transport:String(o.transportation),transportSP:String(o.coveredTravel),
   salvage:o.salvageMode==='Exchange'?'':String(o.salvage),salvageMode:o.salvageMode,salvageSP:'',command:o.command,
-  brief:ContractBoard.summary(o).join('\n')};
+  brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o)};
  state.draft={id,base:{...o.steps},steps:{...o.steps},scale:o.scale,grossTravel:o.grossTravel,travels:o.travels};
  active='contract';save();render();notify('Offer loaded. Negotiate the terms, then sign to log it.');
  BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});
