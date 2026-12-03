@@ -474,13 +474,12 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
   return '<span class="bsp-thumb" aria-hidden="true"><small>'+esc(card.printOnly?(card.checkTable||card.abilities?'REF':'OBJ'):(glyph[card.kind]||'BS'))+'</small><strong>'+esc(id)+'</strong></span>';
  }
  function costs(card){
-  if(card.printOnly)return card.checkTable||card.abilities?'Reference card':'Objective';
   return card.costs?(card.costs.length>1?card.costs[0]+' / '+card.costs[1]+' BSP':card.costs[0]+' BSP'):'Set mission cost';
  }
  function resultCards(){
   const matches=catalogCards().filter(shown).sort((a,b)=>a.name.localeCompare(b.name));
   return matches.length?matches.map(card=>'<button type="button" class="bsp-tile" data-bsp-card="'+card.id+'">'+face(card)+
-   '<span><strong>'+esc(card.name)+'</strong><small>'+esc(card.kind+(card.role?' · '+card.role:''))+'</small><small>'+esc(costs(card))+'</small></span></button>').join(''):
+   '<span><strong>'+esc(card.name)+'</strong><small>'+esc(card.kind+(card.role?' · '+card.role:''))+'</small>'+(card.printOnly?'':'<small>'+esc(costs(card))+'</small>')+'</span></button>').join(''):
    '<p>No support matches these filters.</p>';
  }
  function loadout(){
