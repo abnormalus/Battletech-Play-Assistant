@@ -110,9 +110,9 @@ function renderHistory() {
     ['Transportation',money(c.transport,'%')],['Salvage',[c.salvageMode,money(c.salvage,'%')].filter(Boolean).join(' ')],
     ['Command',c.command],['Reputation steps',String(entry.reputationUsed)],['Concession credits',String(entry.exchanges)]];
    return '<article class="sheet"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.employer)+(entry.company?' · '+esc(entry.company):'')+'</p></div>'+
-    '<time datetime="'+esc(entry.signedAt)+'">'+new Date(entry.signedAt).toLocaleDateString()+'</time></div><dl class="history-facts">'+
+    (entry.signedAt?'<time datetime="'+esc(entry.signedAt)+'">'+new Date(entry.signedAt).toLocaleDateString()+'</time>':'')+'</div><dl class="history-facts">'+
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
-    (entry.resolution?'<p>'+esc(entry.resolution.outcome)+' · Month '+entry.resolution.month+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
+    (entry.resolution?'<p>'+esc(entry.resolution.outcome)+(entry.resolution.month?' · Month '+entry.resolution.month:'')+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
     (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
     (c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+'</article>';
  }).join('');
@@ -122,9 +122,10 @@ function renderHistory() {
 
 const spEvents={gain:'SP gain',spend:'SP expense',travel:'Off-contract travel'};
 const outcomes=['Completed','Failed','Terminated'];
-function cleanResolution(value) {
- if(!outcomes.includes(value?.outcome)||!Number.isSafeInteger(value.month)||value.month<1)return undefined;
- return {outcome:value.outcome,month:value.month,paid:Math.max(0,numeric(value.paid)),
+function cleanResolution(value,allowUnknownMonth=false) {
+ const month=Number.isSafeInteger(value?.month)&&value.month>0?value.month:undefined;
+ if(!outcomes.includes(value?.outcome)||(!month&&!allowUnknownMonth))return undefined;
+ return {outcome:value.outcome,month,paid:Math.max(0,numeric(value.paid)),
   scrap:Math.max(0,numeric(value.scrap)),rep:numeric(value.rep),notes:String(value.notes??'').slice(0,12000)};
 }
 function spActivityLog(){
@@ -387,13 +388,30 @@ function validated(source) {
      grossTravel:travels?Math.max(0,Math.min(45000,numeric(draft.grossTravel))):0,travels};
    if(!travels)cleaned.draft.steps.transport=base.transport;
  }
- if(Array.isArray(source.history)){
-   cleaned.history=source.history.filter(entry=>entry&&typeof entry.signedAt==='string'&&Number.isFinite(Date.parse(entry.signedAt))).map(entry=>{
-     const contract=values(entry.contract,'contract');
-     return {signedAt:new Date(entry.signedAt).toISOString(),offerId:typeof entry.offerId==='string'?entry.offerId.slice(0,60):undefined,
+ const historySources=[source.history,source.msrbHistory,source.contract?.history];
+ for(const history of historySources){
+   if(history!=null&&!Array.isArray(history))throw Error('MSRB History must be an array of contract records.');
+ }
+ const history=historySources.find(entries=>entries?.length)||[];
+ if(history.length){
+   cleaned.history=history.map((entry,index)=>{
+     const label='MSRB History entry '+(index+1);
+     if(!entry||typeof entry!=='object'||Array.isArray(entry))throw Error(label+' must be a contract record.');
+     const contract=values(entry.contract??entry,'contract');
+     if(!contract.name?.trim())throw Error(label+' needs a contract name.');
+     const date=typeof entry.signedAt==='string'?Date.parse(entry.signedAt):NaN;
+     const signedAt=Number.isFinite(date)?new Date(date).toISOString():undefined;
+     const recorded=entry.resolution??(entry.outcome?{
+       outcome:entry.outcome,month:entry.resolvedMonth??entry.month,paid:entry.paid,scrap:entry.scrap,rep:entry.rep,notes:entry.notes
+     }:null);
+     const resolution=recorded?cleanResolution({...recorded,month:Number(recorded.month)},true):undefined;
+     if(recorded&&!resolution)throw Error(label+' needs a resolution outcome of Completed, Failed, or Terminated.');
+     if(!signedAt&&!resolution)throw Error(label+' needs a signing date for an active contract or a resolution for a past mission.');
+     const start=Number(entry.startMonth);
+     return {signedAt,offerId:typeof entry.offerId==='string'?entry.offerId.slice(0,60):undefined,
        contract,agreement:values(entry.agreement??{},'employment'),company:String(entry.company||'').slice(0,12000),
-       startMonth:Number.isSafeInteger(entry.startMonth)&&entry.startMonth>0?entry.startMonth:1,
-        resolution:cleanResolution(entry.resolution),
+       startMonth:Number.isSafeInteger(start)&&start>0?start:1,
+        resolution,
         deployedPilots:Array.isArray(entry.deployedPilots)?entry.deployedPilots.filter(id=>typeof id==='string').slice(0,1000):[],
         supportPlan:entry.supportPlan?BattlefieldSupport.restore({plan:entry.supportPlan}).plan:undefined,
         training:Array.isArray(entry.training)?entry.training.filter(row=>row&&(['gunnery','piloting'].includes(row.skill)||typeof row.ability==='string')).slice(0,1000).map(row=>({pilotId:String(row.pilotId||''),name:String(row.name||'').slice(0,120),skill:row.skill,ability:typeof row.ability==='string'?row.ability.slice(0,250):undefined,abilityId:typeof row.abilityId==='string'?row.abilityId.slice(0,100):undefined,before:numeric(row.before),after:numeric(row.after),cost:numeric(row.cost),deployed:row.deployed===true})):[],
@@ -800,7 +818,7 @@ $('#panel').addEventListener('change',async event=>{
      const restored=validated(JSON.parse(await file.text()));
      if(!confirm('Replace this device’s campaign with the backup?')) return;
      keepPreviousCompany();detachCompany();delete syncConfig.pendingPath;storeSyncConfig();
-     state=restored;save(false);render();
+     state=restored;if(restored.history.length)active='history';save(false);render();syncStatus(historyImportStatus(restored));
    }
  } catch(error){notify(error.message);}
  finally{event.target.value='';}
@@ -945,6 +963,10 @@ function detachCompany() {
 function keepPreviousCompany() {
  try {localStorage.setItem(previousCompanyKey,JSON.stringify(state));}catch {}
 }
+function historyImportStatus(company){
+ const count=company.history.length;
+ return count?'MSRB History: '+count+' contract '+(count===1?'record':'records')+' loaded.':'MSRB History: no contract records in this backup.';
+}
 function showCompanyDialog() {
  $('#companyDialog').showModal();
  showRemoteCompanies();
@@ -1033,9 +1055,9 @@ async function loadRemoteCompany(path) {
   const hash=await CompanyXML.hash(file.bytes);
   if(repo!==companyRepo||before!==JSON.stringify(state))throw Error('Local changes arrived during Load. Try again when you finish editing.');
   keepPreviousCompany();
-  state=next;syncConfig.remote={repoId:repo.id,path,sha:file.sha,hash};syncBlocked=false;storeSyncConfig();
+  state=next;if(next.history.length)active='history';syncConfig.remote={repoId:repo.id,path,sha:file.sha,hash};syncBlocked=false;storeSyncConfig();
   save(false);render();$('#companyDialog').close();
-  syncStatus('Loaded from private GitHub.');
+  syncStatus('Loaded from private GitHub. '+historyImportStatus(next));
  }catch(error){syncStatus(error.message);}
  finally{syncBusy=false;}
 }
@@ -1213,7 +1235,7 @@ $('#companyXmlImport').addEventListener('change',async event=>{
   if(syncBusy)throw Error('Wait for company sync to finish before opening a backup.');
   if(!confirm('Open this backup on this device? Your current company will be available as a previous local copy.'))return;
   keepPreviousCompany();detachCompany();delete syncConfig.pendingPath;storeSyncConfig();
-  state=loaded;save(false);render();$('#companyDialog').close();syncStatus('Local company backup opened.');
+  state=loaded;if(loaded.history.length)active='history';save(false);render();$('#companyDialog').close();syncStatus('Local company backup opened. '+historyImportStatus(loaded));
  }catch(error){syncStatus(error.message);}
  finally{event.target.value='';}
 });
