@@ -108,7 +108,7 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 .bsp-print-actions{margin:.7rem 0;gap:.45rem}
 
 .bsp-detail.homebrew{position:relative;overflow:hidden}
-.bsp-detail .bsp-homebrew{position:absolute;right:-19px;top:9px;width:76px;height:21px;display:grid;place-items:center;transform:rotate(45deg);background:#8d2636;color:#fff;border-block:1px solid #ff9ba6;font-size:.7rem;line-height:1;font-weight:700;letter-spacing:.05em}
+.bsp-detail .bsp-homebrew{position:absolute;right:-26px;top:14px;width:106px;height:21px;display:grid;place-items:center;transform:rotate(45deg);background:#8d2636;color:#fff;border-block:1px solid #ff9ba6;font-size:.7rem;line-height:1;font-weight:700;letter-spacing:.05em}
 .bsp-detail.homebrew .bsp-category{margin-right:4rem}
 
 .bsp-check-table{width:100%;border-collapse:collapse;text-align:left;margin-top:1rem}
