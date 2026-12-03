@@ -82,6 +82,7 @@ function signContract() {
  const budget=currentNegotiation();
  if(budget&&!budget.valid){notify('Adjust the negotiation steps before signing.');return;}
  const contract=applyNegotiatedTerms(state.contract,state.draft);
+ if(!contract.scale?.trim())contract.scale=String(companyFinances(state).scale);
  const offerId=state.draft?.id;
  const key=contractKey(contract);
  if(offerId ? state.history.some(entry=>entry.offerId===offerId) : state.history.at(-1)?.key===key){
@@ -188,6 +189,61 @@ function focusMissionTwist(entry){
  const section=$('#mission-twist-'+state.history.indexOf(entry));
  if(section){section.open=true;section.querySelector('summary').focus();}
 }
+function signedContractPrint(entry){
+ const contract=entry.contract;
+ const group=(title,content)=>content?'<section><h2>'+title+'</h2>'+content+'</section>':'';
+ const terms=(values,keys,excluded)=>'<dl>'+keys.filter(([key])=>!excluded.includes(key)&&
+  values[key]!=null&&String(values[key]).trim()).map(([key,label])=>
+   '<div><dt>'+esc(label)+'</dt><dd>'+esc(values[key])+'</dd></div>').join('')+'</dl>';
+ const block=text=>text?'<p class="written">'+esc(text)+'</p>':'';
+ const objective=(goal,label)=>'<article><h3>'+label+' · '+esc(goal.title)+'</h3>'+block(goal.condition)+
+  '<p>Status: '+esc(goal.status)+'</p>'+Object.entries(goal.parameters||{}).map(([key,value])=>
+   '<p><strong>'+esc(key)+'</strong> · '+esc(value)+'</p>').join('')+block(goal.notes)+'</article>';
+ const mission=entry.objectives;
+ const modifier=MissionObjectives.modifiers.find(([name])=>name===mission?.modifier);
+ const objectives=mission?objective(mission.primary,'Primary')+mission.secondaries.map((goal,index)=>
+  objective(goal,'Secondary '+(index+1))).join('')+(modifier?block('Mission modifier: '+modifier.join(' · ')):''):'';
+ const twist=entry.twist?MissionObjectives.twistDetails(entry.twist):null;
+ const gm=twist?'<section id="gm-twist" hidden><h2>GM mission twist</h2><p><strong>'+esc(twist.title)+'</strong></p>'+
+  '<p>Employer intelligence · '+esc(entry.twist.quality)+'</p>'+twist.events.map(event=>'<article><h3>'+esc(event.id+' · '+event.title)+'</h3>'+
+   block(event.playerRevealText)+'<p><strong>Reveal condition</strong> · '+esc(event.trigger)+' · '+esc(event.condition)+'</p>'+
+   block(event.gmInstructions)+(event.followUpContract?block('Follow-up lead: '+event.followUpContract.name+' · '+event.followUpContract.objective):'')+
+   (event.decision?block('Recorded decision: '+event.decision.choice+(event.decision.notes?' · '+event.decision.notes:'')):'')+'</article>').join('')+'</section>':'';
+ const agreement=entry.agreement||{};
+ const resolution=entry.resolution;
+ const scale=contract.scale||entry.supportPlan?.months?.[1]?.scale||'Unspecified';
+ return '<!doctype html><html lang="en"><meta charset="utf-8"><title>'+esc(contract.name)+' · Signed contract</title><style>'+
+  '@page{size:portrait;margin:12mm}body{margin:0;background:white;color:black;font:10.5pt/1.4 system-ui,sans-serif}'+
+  'main,.print-controls{max-width:185mm;margin:0 auto}main{padding:2mm}h1{font-size:22pt;margin:0 0 2mm}h2{font-size:14pt;border-bottom:1px solid #777;margin:5mm 0 2mm;break-after:avoid}h3{font-size:11pt;break-after:avoid}p{margin:1.3mm 0}'+
+  'dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1mm 4mm;margin:0}dl div{padding:1mm 0;break-inside:avoid}dt{font-weight:700}dd{margin:0;white-space:pre-wrap}article{margin:2mm 0 3mm}.written{white-space:pre-wrap;overflow-wrap:anywhere}'+
+  '.print-controls{display:flex;gap:1rem;align-items:center;padding:1rem 0}.print-controls button{padding:.45rem .75rem}[hidden]{display:none!important}@media print{.print-controls{display:none}main{padding:0}}@media screen and (max-width:650px){main,.print-controls{padding:1rem}dl{grid-template-columns:1fr}}'+
+  '</style><body><div class="print-controls"><button type="button" id="print-contract">Print contract</button>'+
+  (twist?'<label><input type="checkbox" id="include-mission-twist"> Include GM twist and reveal condition</label>':'')+'</div><main>'+
+  '<h1>'+esc(contract.name)+'</h1><p><strong>Contract scale '+esc(scale)+'</strong> · Signed contract'+
+  (entry.signedAt?' · '+esc(entry.signedAt.slice(0,10)):'')+'</p>'+
+  '<p>'+esc(entry.company||agreement.unit||'')+(entry.startMonth?' · Start month '+esc(entry.startMonth):'')+'</p>'+
+  group('Signed terms',terms(contract,fields.contract,['name','scale','brief','planning','starting','reputation']))+
+  group('Mission briefing',block(contract.brief))+
+  group('Mission objectives',objectives)+
+  group('Mission planning',block(contract.planning))+
+  (Object.values(agreement).some(Boolean)?group('Employment agreement',terms(agreement,fields.employment,[])):'')+
+  (resolution?group('Recorded resolution',block(resolution.outcome+(resolution.month?' · Month '+resolution.month:'')+
+    ' · Settlement '+fmt.format(resolution.paid)+' SP · Scrap proceeds '+fmt.format(resolution.scrap)+' SP · Reputation '+fmt.format(resolution.rep))+block(resolution.notes)):'')+
+  gm+'</main></body></html>';
+}
+function openSignedContractPrint(entry){
+ if(!entry)return;
+ const preview=window.open('','_blank');
+ if(!preview){notify('Allow pop-ups to open the signed contract preview.');return;}
+ preview.document.open();
+ preview.document.write(signedContractPrint(entry));
+ preview.document.close();
+ preview.document.querySelector('#print-contract').addEventListener('click',()=>preview.print());
+ preview.document.querySelector('#include-mission-twist')?.addEventListener('change',event=>{
+  preview.document.querySelector('#gm-twist').hidden=!event.target.checked;
+ });
+ preview.opener=null;
+}
 function renderHistory() {
  const money=(v,suffix)=>v==null||v===''?'':fmt.format(numeric(v))+suffix;
  const list=state.history.slice().reverse().map(entry=>{
@@ -197,7 +253,8 @@ function renderHistory() {
     ['Transportation',money(c.transport,'%')],['Salvage',[c.salvageMode,money(c.salvage,'%')].filter(Boolean).join(' ')],
     ['Command',c.command],['Reputation steps',String(entry.reputationUsed)],['Concession credits',String(entry.exchanges)]];
    return '<article class="sheet"><div class="section-head"><div><h3>'+esc(c.name)+'</h3><p>'+esc(c.employer)+(entry.company?' · '+esc(entry.company):'')+'</p></div>'+
-    (entry.signedAt?'<time datetime="'+esc(entry.signedAt)+'">'+new Date(entry.signedAt).toLocaleDateString()+'</time>':'')+'</div><dl class="history-facts">'+
+    '<div class="actions">'+(entry.signedAt?'<time datetime="'+esc(entry.signedAt)+'">'+new Date(entry.signedAt).toLocaleDateString()+'</time>':'')+
+    '<button type="button" data-action="print-contract" data-index="'+state.history.indexOf(entry)+'">Print contract</button></div></div><dl class="history-facts">'+
     facts.filter(([,v])=>v).map(([k,v])=>'<div><dt>'+k+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>'+
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+(entry.resolution.month?' · Month '+entry.resolution.month:'')+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
     (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
@@ -251,7 +308,7 @@ function campaignTimePanel() {
  const row=monthlyTransaction(state.month,entry,state.force.scale);
  const term=entry?numeric(entry.contract.months):0;
  return '<section class="sheet"><div class="section-head"><h2>Campaign month '+state.month+'</h2><div class="actions"><button data-action="advance-month">Advance one month</button>'+
-  (entry?'<button data-action="resolve-contract">Resolve contract</button>':'')+'</div></div><p>'+
+  (entry?'<button type="button" data-action="print-contract" data-index="'+state.history.indexOf(entry)+'">Print contract</button><button data-action="resolve-contract">Resolve contract</button>':'')+'</div></div><p>'+
   (entry?'On contract · '+esc(entry.contract.name)+' · '+Math.max(0,state.month-entry.startMonth)+(term?' of '+term:'')+' months recorded':'Between contracts')+
   '</p><p>Next ledger entry: '+fmt.format(numeric(row.cost))+' SP upkeep'+(entry?' · '+fmt.format(numeric(row.paid))+' SP contract pay':'')+'.</p>'+spTransactionForm(Boolean(entry))+'</section>';
 }
@@ -829,6 +886,7 @@ $('#panel').addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button) return;
  const {action,group,index}=button.dataset;
+ if(action==='print-contract'){openSignedContractPrint(state.history[Number(index)]);return;}
  if(action==='roll-mission-twist'){
   const entry=activeContract();
   if(!entry)return;
