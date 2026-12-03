@@ -272,7 +272,8 @@ const MissionObjectives=(()=>{
  function restoreGoal(raw,tier){
   if(!raw||typeof raw!=='object')return null;
   const rule=maps.get(raw.id);
-  if(raw.id!=='briefing'&&!rule?.id.startsWith(tier))return null;
+  const bonus=tier==='S'&&/^twist-T\d{3}$/.test(raw.id)&&twistMetadata.get(raw.id.slice(6))?.createsSecondaryObjective;
+  if(raw.id!=='briefing'&&!rule?.id.startsWith(tier)&&!bonus)return null;
   if(raw.id==='briefing'&&tier!=='P')return null;
   const title=limited(raw.title,160)||rule?.title;
   const condition=limited(raw.condition,1500)||rule?.condition;
@@ -291,7 +292,7 @@ const MissionObjectives=(()=>{
   const secondaries=[];
   for(const item of saved.slice(0,5)){
    const goal=restoreGoal(item,'S');
-   if(goal&&allowed.delete(goal.id))secondaries.push(goal);
+   if(goal&&(allowed.delete(goal.id)||goal.id.startsWith('twist-')&&!secondaries.some(saved=>saved.id===goal.id)))secondaries.push(goal);
   }
   return {primary:main,secondaries,modifier:modifiers.some(([name])=>name===raw.modifier)?raw.modifier:''};
  }
@@ -425,39 +426,124 @@ const MissionObjectives=(()=>{
   ["Designated building approached","When friendly units approach a particular structure."],
   ["Designated building destroyed","When a particular structure is destroyed."],
   ["Reinforcements arrive","When a reinforcement event occurs."],
-  ["Mission completion","During post-battle recovery or debriefing."]
+  ["Mission completion","During post-battle recovery or debriefing."],
+  ["Designated location investigated","When the GM-designated objective marker is investigated."]
  ];
  const twistTypes=['No twist','Minor complication','Major complication','Unexpected opportunity','Mixed opportunity and complication'];
  const majorTwists=new Set([2,3,5,6,8,9,10,12,14,16,19,20,21,22,26,30,32,39,41,42,44,45,49,56,57,58,61,66,67,68,71,73,76,79,81,83,85]);
  const opportunities=new Set([4,18,24,25,28,29,36,38,46,47,50,51,63,64,65,70,77,80,82]);
- const twistRank=id=>{const rank=Number(id.slice(1));return rank>=86||opportunities.has(rank)?3:majorTwists.has(rank)?2:1;};
- function rollTwist(){
+ const intelligenceQuality={Excellent:.05,Good:.10,Average:.20,Poor:.35,Unreliable:.50,Unknown:.30};
+ const rankOf=id=>Number(id.slice(1));
+ const twistRank=id=>{const rank=rankOf(id);return rank>=86||opportunities.has(rank)?3:majorTwists.has(rank)?2:1;};
+ const ruleGroups=[
+  {ids:[1,5,13,17,23],requiredTags:['search'],possibleTriggers:['First objective investigated','Objective discovered']},
+  {ids:[16,21],requiredTags:['personnel','extraction'],possibleTriggers:['Objective discovered','Extraction begins']},
+  {ids:[14],requiredTags:['recovery'],possibleTriggers:['Objective discovered']},
+  {ids:[15,25],requiredTags:['recovery'],possibleTriggers:['Objective discovered','Objective recovered']},
+  {ids:[9,71,80],requiredTags:['crossing'],possibleTriggers:['Deployment','First contact']},
+  {ids:[19,59,72,73,76,77,78,83],requiredTags:['structure'],possibleTriggers:['Deployment','First contact','Designated building approached']},
+  {ids:[81,82],requiredTags:['extraction'],possibleTriggers:['Objective recovered','Extraction begins']},
+  {ids:[74,75],excludedTags:['indoor'],possibleTriggers:['Deployment','Designated turn']},
+  {ids:[11,12,97],excludedTags:['hold-position'],possibleTriggers:['First contact','Objective discovered','Designated turn']},
+  {ids:[2,39,63,77,78,79],requiresAdditionalBSP:true},
+  {ids:[3,6,35,38,41,42,43,44,45,51,96],requiresAdditionalOPFOR:true},
+  {ids:[47,51,52,53,96],requiresAdditionalOPFOR:false},
+  {ids:[1,5,11,13,17,22,57,66,67,81,82],changesPrimaryObjective:true},
+  {ids:[16,18,25,56,58,59,64,65,68,70,89,90,95,98],createsSecondaryObjective:true},
+  {ids:[89,99],followUpContract:{name:'Prototype recovery lead',action:'Recovery',objective:'Locate and recover the technology identified in the intelligence cache.'}},
+  {ids:[100],followUpContract:{name:'Employer referral',action:'Reconnaissance',objective:'Scout the installation identified by the new employer and report its defenses.'}}
+ ];
+ const twistMetadata=new Map(twistTable.map(([id,title,playerRevealText])=>{
+  const number=rankOf(id),rank=twistRank(id);
+  const meta={id,title,weight:number===67||number===66?1:2,polarity:rank===3?'opportunity':'complication',
+   severity:rank===2?'major':rank===3?'moderate':'minor',requiredTags:[],excludedTags:[],
+   possibleTriggers:['Deployment','First contact','Designated turn'],
+   requiresAdditionalOPFOR:false,requiresAdditionalBSP:false,changesPrimaryObjective:false,createsSecondaryObjective:false,
+   followUpContract:null,playerRevealText,gmInstructions:''};
+  for(const {ids,...rules} of ruleGroups)if(ids.includes(number))Object.assign(meta,rules);
+  if(number===89||number===99)meta.possibleTriggers=['Designated location investigated','Objective recovered','Mission completion'];
+  if(number===100)meta.possibleTriggers=['Mission completion'];
+  if([28,34,37,50].includes(number))meta.possibleTriggers=['First contact','Enemy losses','Enemy commander lost'];
+  if([39,63,96].includes(number))meta.possibleTriggers=['Designated turn','Reinforcements arrive'];
+  meta.gmInstructions=[
+   meta.requiresAdditionalOPFOR?'Prepare the additional hostile units before deployment. Give them an entry point and arrival condition.':'',
+   meta.requiresAdditionalBSP?'Choose and budget the affected support assets before deployment.':'',
+   meta.changesPrimaryObjective?'Decide how the original objective can still be achieved, or agree on an equivalent alternative before play.':'',
+   meta.createsSecondaryObjective?'If used, give this optional objective a completion condition and agree on its reward before revealing it.':'',
+   meta.followUpContract?'Keep this lead if the players recover the information or earn the referral.':''
+  ].filter(Boolean).join(' ')||'Decide the affected unit, location, or equipment before deployment.';
+  return [id,meta];
+ }));
+ function missionTags(entry){
+  const goals=[entry?.objectives?.primary,...(entry?.objectives?.secondaries||[])].filter(Boolean);
+  const text=[entry?.contract?.name,entry?.contract?.action,entry?.contract?.brief,...goals.flatMap(goal=>
+   [goal.title,goal.condition,...Object.values(goal.parameters||{})])].join(' ');
+  const checks={
+   search:/search|investigat|conceal|suspect|recov|locate|intel/i,
+   personnel:/personnel|scientist|pilot|hvt|hostage|crew/i,
+   extraction:/extract|evacuat|recover|withdraw/i,
+   recovery:/recov|salvage|prototype|extract/i,
+   crossing:/bridge|crossing|river/i,
+   structure:/building|installation|facility|industrial|depot|plant|emplacement|fortifi/i,
+   indoor:/indoors only|entirely indoors/i,
+   'hold-position':/hold (?:the |a )?position|hold ground|remain stationary/i
+  };
+  return new Set(Object.keys(checks).filter(tag=>checks[tag].test(text)));
+ }
+ function weightedPick(items){
+  if(!items.length)return;
+  let threshold=Math.random()*items.reduce((sum,item)=>sum+item.weight,0);
+  return items.find(item=>(threshold-=item.weight)<0)||items.at(-1);
+ }
+ function makeEvent(meta){
+  const trigger=pick(meta.possibleTriggers);
+  const description=triggers.find(([name])=>name===trigger)[1];
+  const conditions={
+   'Designated turn':()=> 'At the start of Turn '+pick([3,4,5])+'.',
+   'Enemy losses':()=> 'After the enemy loses at least 25% of its starting units.',
+   'Friendly losses':()=> 'After the friendly force loses at least 25% of its starting units.',
+   'Designated building approached':()=> 'When a friendly unit comes within two hexes of the GM-designated building.'
+  };
+  return {id:meta.id,trigger,condition:conditions[trigger]?.()||description};
+ }
+ const quality=value=>Object.hasOwn(intelligenceQuality,value)?value:'Unknown';
+ function rollTwist(entry,level){
+  const intel=quality(level);
+  const tags=missionTags(entry);
+  const eligible=[...twistMetadata.values()].filter(meta=>meta.requiredTags.every(tag=>tags.has(tag))&&
+   !meta.excludedTags.some(tag=>tags.has(tag)));
+  const intelligence=weightedPick(Math.random()<intelligenceQuality[intel]?eligible.filter(meta=>rankOf(meta.id)<=10):[]);
   const roll=Math.random();
   const type=roll<.40?0:roll<.65?1:roll<.75?2:roll<.90?3:4;
-  if(!type)return {type,ids:[],trigger:'',condition:''};
-  const pickByRank=rank=>pick(twistTable.filter(([id])=>twistRank(id)===rank))[0];
-  const ids=type===4?[pickByRank(3),pickByRank(pick([1,2]))]:[pickByRank(type)];
-  const [trigger,description]=pick(triggers);
-  const suggestions={
-   'Designated turn':'At the start of Turn '+pick([3,4,5])+'.',
-   'Enemy losses':'After the enemy loses at least 25% of its starting units.',
-   'Friendly losses':'After the friendly force loses at least 25% of its starting units.',
-   'Designated building approached':'When a friendly unit comes within two hexes of a building the GM designates before deployment.'
-  };
-  return {type,ids,trigger,condition:suggestions[trigger]||description};
+  const choose=rank=>weightedPick(eligible.filter(meta=>rankOf(meta.id)>10&&twistRank(meta.id)===rank));
+  const selected=type===4?[choose(3),choose(pick([1,2]))]:type?[choose(type)]:[];
+  if(intelligence){
+   const complication=selected.findIndex(meta=>meta?.polarity==='complication');
+   if(complication>=0)selected[complication]=intelligence;
+   else selected.push(intelligence);
+  }
+  const results=selected.filter(Boolean);
+  const mixed=results.some(meta=>meta.polarity==='opportunity')&&results.some(meta=>meta.polarity==='complication');
+  const resultType=mixed?4:results.length?twistRank(results[0].id):0;
+  return {type:resultType,quality:intel,events:results.map(makeEvent),revealed:[]};
  }
  function restoreTwist(raw){
   if(!Number.isInteger(raw?.type)||!twistTypes[raw.type])return undefined;
-  if(!raw.type)return {type:0,ids:[],trigger:'',condition:''};
-  const ids=Array.isArray(raw.ids)?[...new Set(raw.ids.filter(id=>twistTable.some(row=>row[0]===id)))]:[];
-  if(ids.length!==(raw.type===4?2:1)||!triggers.some(([name])=>name===raw.trigger))return undefined;
-  return {type:raw.type,ids,trigger:raw.trigger,condition:limited(raw.condition,400)||triggers.find(([name])=>name===raw.trigger)[1]};
+  const saved=Array.isArray(raw.events)?raw.events:(Array.isArray(raw.ids)?raw.ids.map(id=>({id,trigger:raw.trigger,condition:raw.condition})):[]);
+  const events=[];
+  for(const item of saved.slice(0,2)){
+   const trigger=triggers.find(([name])=>name===item?.trigger);
+   if(!twistMetadata.has(item?.id)||!trigger||events.some(other=>other.id===item.id))continue;
+   events.push({id:item.id,trigger:item.trigger,condition:limited(item.condition,400)||trigger[1]});
+  }
+  if(raw.type===4?events.length!==2:raw.type?events.length<1:events.length!==0)return undefined;
+  const revealed=events.map(event=>event.id).filter(id=>Array.isArray(raw.revealed)&&raw.revealed.includes(id));
+  return {type:raw.type,quality:quality(raw.quality),events,revealed};
  }
  function twistDetails(saved){
-  if(!saved.type)return {title:'Perfectly accurate intelligence, no twist at all.',effects:[],trigger:'',condition:''};
-  return {title:twistTypes[saved.type],effects:saved.ids.map(id=>twistTable.find(row=>row[0]===id)).filter(Boolean),
-   trigger:saved.trigger,condition:saved.condition};
+  return {title:saved.type?twistTypes[saved.type]:'Perfectly accurate intelligence, no twist at all.',
+   events:saved.events.map(event=>({...twistMetadata.get(event.id),...event,revealed:saved.revealed.includes(event.id)}))};
  }
  const byId=id=>maps.get(id);
- return {fields,modifiers,primary,statuses,candidates,restore,generate,byId,rollTwist,restoreTwist,twistDetails};
+ return {fields,modifiers,primary,statuses,candidates,restore,generate,byId,rollTwist,restoreTwist,twistDetails,intelligenceQuality,quality};
 })();

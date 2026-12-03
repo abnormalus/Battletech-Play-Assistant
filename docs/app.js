@@ -139,7 +139,7 @@ function renderMissionObjectives(entry){
  const achieved=goals.filter(goal=>goal.status==='Achieved').length;
  return '<details open><summary>Mission objectives · '+(achieved===goals.length?'All objectives achieved':achieved+' / '+goals.length+' achieved')+'</summary>'+
   missionGoal(entry,mission.primary,'primary',allPrimary)+
-  mission.secondaries.map((goal,slot)=>missionGoal(entry,goal,'secondary',options.filter(option=>option.id===goal.id||!used.has(option.id)),slot)).join('')+
+  mission.secondaries.map((goal,slot)=>missionGoal(entry,goal,'secondary',(goal.id.startsWith('twist-')?[goal,...options.filter(option=>!used.has(option.id))]:options.filter(option=>option.id===goal.id||!used.has(option.id))),slot)).join('')+
   (!entry.resolution&&mission.secondaries.length<5&&options.some(option=>!used.has(option.id))?
    '<button type="button" data-action="add-secondary">Add secondary objective</button>':'')+
   (entry.resolution?'':'<label>Mission modifier<select data-mission-modifier><option value="">None</option>'+
@@ -147,12 +147,37 @@ function renderMissionObjectives(entry){
   (modifier?'<p>'+esc(modifier.join(' · '))+'</p>':'')+'</details>';
 }
 function renderMissionTwist(entry){
- if(!entry.twist&&entry!==activeContract())return '';
+ const active=entry===activeContract();
+ if(!entry.twist&&!active)return '';
  const data=entry.twist?MissionObjectives.twistDetails(entry.twist):null;
- return '<details id="mission-twist-'+state.history.indexOf(entry)+'"><summary>Mission twist · GM view</summary>'+
-  (data?'<h4>'+esc(data.title)+'</h4>'+data.effects.map(([,title,effect])=>'<p><strong>'+esc(title)+'</strong> · '+esc(effect)+'</p>').join('')+
-   (data.trigger?'<p><strong>Suggested reveal condition</strong> · '+esc(data.trigger)+' · '+esc(data.condition)+'</p>':''):'')+
-  (entry.resolution?'':'<button type="button" data-action="roll-mission-twist">'+(data?'Reroll mission twist':'Generate mission twist')+'</button>')+'</details>';
+ const index=state.history.indexOf(entry);
+ const quality=MissionObjectives.quality(entry.intelligenceQuality);
+ const controls=active?'<label>Employer intelligence<select data-mission-intelligence>'+
+  Object.entries(MissionObjectives.intelligenceQuality).map(([name,chance])=>
+   '<option value="'+esc(name)+'"'+(name===quality?' selected':'')+'>'+esc(name)+' · '+Math.round(chance*100)+'% intelligence complication</option>').join('')+'</select></label>'+
+  '<button type="button" data-action="roll-mission-twist">'+(data?'Reroll mission twist':'Generate mission twist')+'</button>':'';
+ const revealed=data?.events.filter(event=>event.revealed)||[];
+ const player=revealed.length?'<section><h4>Revealed mission events</h4>'+revealed.map(event=>
+  '<p><strong>'+esc(event.title)+'</strong> · '+esc(event.playerRevealText)+'</p>').join('')+'</section>':'';
+ const plans=data?'<h4>'+esc(data.title)+'</h4><p>Intelligence at time of roll · '+esc(entry.twist.quality)+'</p>'+
+  data.events.map(event=>{
+   const bonus=active&&event.revealed&&event.createsSecondaryObjective&&entry.objectives&&entry.objectives.secondaries.length<5&&
+    !entry.objectives.secondaries.some(goal=>goal.id==='twist-'+event.id);
+   const follow=event.revealed&&event.followUpContract&&entry.resolution;
+   return '<section class="row"><h5>'+esc(event.id+' · '+event.title)+'</h5>'+
+    '<p>'+esc(event.polarity+' · '+event.severity)+'</p><p>'+esc(event.playerRevealText)+'</p>'+
+    '<p><strong>Suggested reveal condition</strong> · '+esc(event.trigger)+' · '+esc(event.condition)+'</p>'+
+    '<p><strong>GM preparation</strong> · '+esc(event.gmInstructions)+'</p>'+
+    (active&&!event.revealed?'<button type="button" data-action="reveal-twist" data-twist-id="'+esc(event.id)+'">Reveal to players</button>':'')+
+    (bonus?'<button type="button" data-action="twist-bonus" data-twist-id="'+esc(event.id)+'">Add as optional objective</button>':'')+
+    (follow?'<p><strong>Follow-up lead</strong> · '+esc(event.followUpContract.name)+'</p>'+
+     '<button type="button" data-action="twist-follow-up" data-index="'+index+'" data-twist-id="'+esc(event.id)+'">Draft follow-up contract</button>':'')+'</section>';
+  }).join(''):'';
+ return player+'<details id="mission-twist-'+index+'"><summary>Mission twist · GM view</summary>'+controls+plans+'</details>';
+}
+function focusMissionTwist(entry){
+ const section=$('#mission-twist-'+state.history.indexOf(entry));
+ if(section){section.open=true;section.querySelector('summary').focus();}
 }
 function renderHistory() {
  const money=(v,suffix)=>v==null||v===''?'':fmt.format(numeric(v))+suffix;
@@ -467,7 +492,7 @@ function validated(source) {
      return {signedAt,offerId:typeof entry.offerId==='string'?entry.offerId.slice(0,60):undefined,
        contract,agreement:values(entry.agreement??{},'employment'),company:String(entry.company||'').slice(0,12000),
        startMonth:Number.isSafeInteger(start)&&start>0?start:1,
-        resolution,objectives:MissionObjectives.restore(entry.objectives),twist:MissionObjectives.restoreTwist(entry.twist),
+        resolution,objectives:MissionObjectives.restore(entry.objectives),twist:MissionObjectives.restoreTwist(entry.twist),intelligenceQuality:MissionObjectives.quality(entry.intelligenceQuality),
         deployedPilots:Array.isArray(entry.deployedPilots)?entry.deployedPilots.filter(id=>typeof id==='string').slice(0,1000):[],
         supportPlan:entry.supportPlan?BattlefieldSupport.restore({plan:entry.supportPlan}).plan:undefined,
         training:Array.isArray(entry.training)?entry.training.filter(row=>row&&(['gunnery','piloting'].includes(row.skill)||typeof row.ability==='string')).slice(0,1000).map(row=>({pilotId:String(row.pilotId||''),name:String(row.name||'').slice(0,120),skill:row.skill,ability:typeof row.ability==='string'?row.ability.slice(0,250):undefined,abilityId:typeof row.abilityId==='string'?row.abilityId.slice(0,100):undefined,before:numeric(row.before),after:numeric(row.after),cost:numeric(row.cost),deployed:row.deployed===true})):[],
@@ -796,9 +821,33 @@ $('#panel').addEventListener('click',event=>{
   const entry=activeContract();
   if(!entry)return;
   if(entry.twist&&!confirm('Replace the saved mission twist with a new roll?'))return;
-  entry.twist=MissionObjectives.rollTwist();save();render();
-  const section=$('#mission-twist-'+state.history.indexOf(entry));
-  section.open=true;section.querySelector('summary').focus();
+  entry.twist=MissionObjectives.rollTwist(entry,entry.intelligenceQuality);save();render();focusMissionTwist(entry);
+  return;
+ }
+ if(['reveal-twist','twist-bonus','twist-follow-up'].includes(action)){
+  const follow=action==='twist-follow-up';
+  const entry=follow?state.history[Number(index)]:activeContract();
+  const twist=entry?.twist;
+  const item=twist&&MissionObjectives.twistDetails(twist).events.find(event=>event.id===button.dataset.twistId);
+  if(!item)return;
+  if(action==='reveal-twist'&&!item.revealed){
+   twist.revealed.push(item.id);save();render();focusMissionTwist(entry);
+  }else if(action==='twist-bonus'&&item.revealed&&item.createsSecondaryObjective&&entry.objectives?.secondaries.length<5){
+   const mission=entry.objectives;
+   const condition=prompt('What must the players do to complete this optional objective?',item.playerRevealText)?.trim();
+   if(!condition)return;
+   const goal={id:'twist-'+item.id,category:'Recovery',title:item.title,condition,status:'Pending'};
+   entry.objectives=MissionObjectives.restore({...mission,secondaries:[...mission.secondaries,goal]});
+   save();render();focusMissionTwist(entry);
+  }else if(follow&&item.revealed&&item.followUpContract&&entry.resolution){
+   if(activeContract()){notify('Resolve the active contract before drafting a follow-up.');return;}
+   if(!confirm('Draft this follow-up on the Contract sheet? This replaces the current unsigned terms.'))return;
+   const lead=item.followUpContract;
+   const {starting,reputation}=state.contract;
+   state.contract={starting,reputation,name:lead.name,action:lead.action,scale:state.force.scale||entry.contract.scale,
+    employer:entry.contract.employer,location:entry.contract.location,brief:'Primary objective: '+lead.objective};
+   state.draft=null;active='contract';save();render();notify('Follow-up drafted. Review the employer, destination and terms before signing.');
+  }
   return;
  }
  if(action==='add-secondary'){
@@ -877,6 +926,11 @@ $('#panel').addEventListener('click',event=>{
  if(action==='add') $('[data-group="'+group+'"][data-index="'+(state[group].length-1)+'"]')?.focus();
 });
 $('#panel').addEventListener('change',async event=>{
+ if(event.target.hasAttribute('data-mission-intelligence')){
+  const entry=activeContract();
+  if(entry){entry.intelligenceQuality=MissionObjectives.quality(event.target.value);save();}
+  return;
+ }
  const {missionChoice}=event.target.dataset;
  if(missionChoice||event.target.hasAttribute('data-mission-modifier')){
   const entry=activeContract();
