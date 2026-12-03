@@ -51,9 +51,11 @@ const targetInstallations=[
  {"id":"objective-strategic-radar-installation","name":"Objective: Strategic Radar Installation","kind":"Target Installations","homebrew":true,"printOnly":true,"mp":"0","tmm":"0","dc":12,"th":12,"radius":8,"specials":"Immobile, PRB8*, Spotter","notes":"Scenario rule. A stationary Beagle Active Probe detects eligible hidden units and scans hidden objectives within 8 hexes. Hostile ECM can suppress it. It can spot for indirect fire when eligible. Operates until disabled or destroyed. * Custom range."}
 ];
 const scenarioObjectives=[
+ {"id":"objective-turret-power-generator","name":"Objective: Turret Power Generator","kind":"Power and logistics","dc":8,"th":5,"missionFunction":"Cut power to linked defensive turrets","mp":"0","tmm":"0","scenarioBsp":[0],"weapon":"None","specials":"Immobile, Turret Power","notes":"The GM designates linked turrets before deployment. When this generator is disabled or destroyed, those turrets cannot attack or spot, but remain intact. Independent turrets stay operational.","homebrew":true,"printOnly":true},
+ {"id":"objective-hardened-turret-power-generator","name":"Objective: Hardened Turret Power Generator","kind":"Power and logistics","dc":11,"th":8,"missionFunction":"Cut power to linked defensive turrets","mp":"0","tmm":"0","scenarioBsp":[0],"weapon":"None","specials":"Immobile, Turret Power","notes":"The GM designates linked turrets before deployment. When this generator is disabled or destroyed, those turrets cannot attack or spot, but remain intact. Independent turrets stay operational.","homebrew":true,"printOnly":true},
  {"id":"objective-communications-tower","name":"Objective: Communications Tower","kind":"Command, communications and surveillance","dc":7,"th":5,"missionFunction":"Disrupt communications","mp":"0","tmm":"0","specials":"Immobile","homebrew":true,"printOnly":true},
  {"id":"objective-military-communications-array","name":"Objective: Military Communications Array","kind":"Command, communications and surveillance","dc":9,"th":8,"missionFunction":"Isolate enemy forces","mp":"0","tmm":"0","specials":"Immobile","homebrew":true,"printOnly":true},
- {"id":"objective-turret-control-center","name":"Objective: Turret Control Center","kind":"Command, communications and surveillance","dc":9,"th":8,"missionFunction":"Disable linked defensive turrets","mp":"0","tmm":"0","specials":"Immobile","homebrew":true,"printOnly":true},
+ {"id":"objective-turret-control-center","name":"Objective: Turret Control Center","kind":"Command, communications and surveillance","dc":9,"th":8,"missionFunction":"Disable linked defensive turrets","mp":"0","tmm":"0","specials":"Immobile, Turret Control","homebrew":true,"printOnly":true,"notes":"Scenario option · While active, the center gives all linked turrets −1 to attack TN, including Veterans. Use their purchased Skill. If disabled or destroyed, linked turrets shut down unless the briefing uses targeting support only, in which case they just lose the −1."},
  {"id":"objective-command-center","name":"Objective: Command Center","kind":"Command, communications and surveillance","dc":10,"th":8,"missionFunction":"Capture or disrupt command","mp":"0","tmm":"0","specials":"Immobile","homebrew":true,"printOnly":true},
  {"id":"objective-hardened-command-center","name":"Objective: Hardened Command Center","kind":"Command, communications and surveillance","dc":12,"th":12,"missionFunction":"Assault strategic headquarters","mp":"0","tmm":"0","specials":"Immobile","homebrew":true,"printOnly":true},
  {"id":"objective-intelligence-archive","name":"Objective: Intelligence Archive","kind":"Command, communications and surveillance","dc":9,"th":8,"missionFunction":"Recover intelligence","mp":"0","tmm":"0","specials":"Immobile","homebrew":true,"printOnly":true},
@@ -459,10 +461,12 @@ const catalog=[...targetBuildings,...targetBridges,...targetInstallations,...sce
   const bridge=bridgeIcons[card.id];
   const updatedObjective=updatedObjectiveIcons[card.id]||(card.kind==='Target Installations'?(card.specials.includes('ECM')?[12,14,249,239]:[268,14,249,239]):null);
   const installation=objectiveIcons[card.id];
-  const bounds=updatedObjective||installation||bridge||vtol||building||support||vehicle||turret;
+  const turretNetwork=card.id==='objective-turret-control-center'?[806,166,682,302]:
+   /^(?:objective-turret-power-generator|objective-hardened-turret-power-generator)$/.test(card.id)?[48,166,682,302]:null;
+  const bounds=turretNetwork||updatedObjective||installation||bridge||vtol||building||support||vehicle||turret;
   if(!bounds)return '';
   const [x,y,width,height]=bounds;
-  const file=updatedObjective?'bsp-objective-icons-v2.webp':installation?'bsp-installation-icons.webp':bridge?'bsp-bridge-icons.webp':vtol?'bsp-vtol-icons.webp':building?'bsp-building-icons.webp':support?'bsp-support-icons.webp':vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons-v2.webp';
+  const file=turretNetwork?'bsp-turret-network.webp':updatedObjective?'bsp-objective-icons-v2.webp':installation?'bsp-installation-icons.webp':bridge?'bsp-bridge-icons.webp':vtol?'bsp-vtol-icons.webp':building?'bsp-building-icons.webp':support?'bsp-support-icons.webp':vehicle?'bsp-vehicle-icons.webp':'bsp-emplacement-icons-v2.webp';
   const url=new URL(file,document.baseURI).href;
   return '<span class="bsp-thumb bsp-art" aria-hidden="true"><img alt="" src="'+esc(url)+'" style="width:'+
    ((vtol?1619:1536)/width*100)+'%;height:'+((vtol?971:1024)/height*100)+'%;left:'+(-x/width*100)+'%;top:'+(-y/height*100)+'%"></span>';
