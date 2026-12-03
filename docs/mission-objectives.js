@@ -286,16 +286,28 @@ const MissionObjectives=(()=>{
  function restore(raw){
   const main=restoreGoal(raw?.primary,'P');
   if(!main)return undefined;
-  const extra=restoreGoal(raw.secondary,'S');
-  return {primary:main,secondary:extra&&candidates(main).some(row=>row.id===extra.id)?extra:null,
-   modifier:modifiers.some(([name])=>name===raw.modifier)?raw.modifier:''};
+  const allowed=new Set(candidates(main).map(row=>row.id));
+  const saved=Array.isArray(raw.secondaries)?raw.secondaries:[raw.secondary];
+  const secondaries=[];
+  for(const item of saved.slice(0,5)){
+   const goal=restoreGoal(item,'S');
+   if(goal&&allowed.delete(goal.id))secondaries.push(goal);
+  }
+  return {primary:main,secondaries,modifier:modifiers.some(([name])=>name===raw.modifier)?raw.modifier:''};
  }
  function generate(contract){
   const briefing=String(contract.brief||'').match(/^Primary objective:\s*(.+)$/im)?.[1]||'';
   const category=categoryFor(contract,briefing);
   const goal=briefing?{id:'briefing',category,title:'Contract briefing objective',condition:briefing}:
    pick(primary.filter(row=>row.category===category));
-  return restore({primary:goal,secondary:pick(candidates(goal))});
+  const count=pick([1,2,2,3,3,3,3,4,4,5]);
+  const pool=candidates(goal);
+  const secondaries=[];
+  while(secondaries.length<count&&pool.length){
+   const index=Math.floor(Math.random()*pool.length);
+   secondaries.push(pool.splice(index,1)[0]);
+  }
+  return restore({primary:goal,secondaries});
  }
  const byId=id=>maps.get(id);
  return {fields,modifiers,primary,statuses,candidates,restore,generate,byId};

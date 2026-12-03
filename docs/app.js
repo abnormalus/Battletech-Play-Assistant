@@ -101,11 +101,11 @@ function signContract() {
  BattlefieldSupport.bindContract(state.history.at(-1));
  notify('Contract signed and added to MSRB History.');
 }
-function missionGoal(entry,goal,tier,options){
- const label=tier==='primary'?'Primary objective':'Optional secondary objective';
+function missionGoal(entry,goal,tier,options,slot=0){
+ const label=tier==='primary'?'Primary objective':'Optional secondary objective '+(slot+1);
  const parameters=goal?.parameters||{};
  const id=goal?.id||'';
- const choice=entry.resolution?'':'<label>Choose '+label.toLowerCase()+'<select data-mission-choice="'+tier+'">'+
+ const choice=entry.resolution?'':'<label>Choose '+label.toLowerCase()+'<select data-mission-choice="'+tier+'" data-objective-slot="'+slot+'">'+
   (tier==='secondary'?'<option value="">None</option>':'')+
   options.map(item=>'<option value="'+esc(item.id)+'"'+(id===item.id?' selected':'')+'>'+esc(item.category+' · '+item.title)+'</option>').join('')+'</select></label>';
  if(!goal)return '<section><h4>'+label+'</h4>'+choice+'</section>';
@@ -113,7 +113,7 @@ function missionGoal(entry,goal,tier,options){
  const kind=/bridge|crossing/i.test(target)?'Target Bridges':/buildings?|installation|industrial facility/i.test(target)?'Target Buildings':'';
  const refs=kind?'<details><summary>'+kind+' cards</summary><div class="actions">'+BattlefieldSupport.objectiveCards(kind).map(card=>
   '<button type="button" data-bsp-card="'+esc(card.id)+'">'+esc(card.name)+'</button>').join('')+'</div></details>':'';
- const editor=entry.resolution?'':'<form data-mission-goal="'+tier+'"><div class="fields">'+
+ const editor=entry.resolution?'':'<form data-mission-goal="'+tier+'" data-objective-slot="'+slot+'"><div class="fields">'+
   '<label>Completion condition<textarea name="condition" maxlength="1500" required>'+esc(goal.condition)+'</textarea></label>'+
   '<label>Status<select name="status">'+MissionObjectives.statuses.map(value=>'<option'+(value===goal.status?' selected':'')+'>'+value+'</option>').join('')+'</select></label></div>'+
   '<details><summary>Parameters and rewards</summary><div class="fields">'+MissionObjectives.fields.map(([name,hint,values])=>{
@@ -133,9 +133,15 @@ function renderMissionObjectives(entry){
  if(!mission)return entry===activeContract()?'<button type="button" data-action="generate-objectives">Generate mission objectives</button>':'';
  const allPrimary=mission.primary.id==='briefing'?[mission.primary,...MissionObjectives.primary]:MissionObjectives.primary;
  const modifier=MissionObjectives.modifiers.find(([name])=>name===mission.modifier);
- return '<details open><summary>Mission objectives</summary>'+
+ const options=MissionObjectives.candidates(mission.primary);
+ const used=new Set(mission.secondaries.map(goal=>goal.id));
+ const goals=[mission.primary,...mission.secondaries];
+ const achieved=goals.filter(goal=>goal.status==='Achieved').length;
+ return '<details open><summary>Mission objectives · '+(achieved===goals.length?'All objectives achieved':achieved+' / '+goals.length+' achieved')+'</summary>'+
   missionGoal(entry,mission.primary,'primary',allPrimary)+
-  missionGoal(entry,mission.secondary,'secondary',MissionObjectives.candidates(mission.primary))+
+  mission.secondaries.map((goal,slot)=>missionGoal(entry,goal,'secondary',options.filter(option=>option.id===goal.id||!used.has(option.id)),slot)).join('')+
+  (!entry.resolution&&mission.secondaries.length<5&&options.some(option=>!used.has(option.id))?
+   '<button type="button" data-action="add-secondary">Add secondary objective</button>':'')+
   (entry.resolution?'':'<label>Mission modifier<select data-mission-modifier><option value="">None</option>'+
    MissionObjectives.modifiers.map(([name])=>'<option'+(name===mission.modifier?' selected':'')+'>'+esc(name)+'</option>').join('')+'</select></label>')+
   (modifier?'<p>'+esc(modifier.join(' · '))+'</p>':'')+'</details>';
@@ -778,6 +784,16 @@ $('#panel').addEventListener('click',event=>{
  const button=event.target.closest('[data-action]');
  if(!button) return;
  const {action,group,index}=button.dataset;
+ if(action==='add-secondary'){
+  const entry=activeContract(),mission=entry?.objectives;
+  if(!mission||mission.secondaries.length>=5)return;
+  const available=MissionObjectives.candidates(mission.primary).filter(goal=>!mission.secondaries.some(saved=>saved.id===goal.id));
+  if(available.length){
+   const goal=available[Math.floor(Math.random()*available.length)];
+   entry.objectives=MissionObjectives.restore({...mission,secondaries:[...mission.secondaries,goal]});save();render();
+  }
+  return;
+ }
  if(action==='generate-objectives'){
   const entry=activeContract();
   if(entry&&!entry.objectives){entry.objectives=MissionObjectives.generate(entry.contract);save();render();}
@@ -848,10 +864,14 @@ $('#panel').addEventListener('change',async event=>{
  if(missionChoice||event.target.hasAttribute('data-mission-modifier')){
   const entry=activeContract();
   if(!entry?.objectives)return;
-  const next={...entry.objectives};
-  if(missionChoice)next[missionChoice]=MissionObjectives.byId(event.target.value)||
-   (missionChoice==='primary'?next.primary:null);
-  else next.modifier=event.target.value;
+  const next={...entry.objectives,secondaries:[...entry.objectives.secondaries]};
+  if(missionChoice==='primary')next.primary=MissionObjectives.byId(event.target.value)||next.primary;
+  else if(missionChoice==='secondary'){
+   const slot=Number(event.target.dataset.objectiveSlot),goal=MissionObjectives.byId(event.target.value);
+   if(!next.secondaries[slot])return;
+   if(goal)next.secondaries[slot]=goal;
+   else next.secondaries.splice(slot,1);
+  }else next.modifier=event.target.value;
   entry.objectives=MissionObjectives.restore(next);save();render();return;
  }
  const {spaSetting,spaUnit}=event.target.dataset;
@@ -977,12 +997,17 @@ $('#panel').addEventListener('submit',event=>{
  if(tier){
   event.preventDefault();
   const entry=activeContract();
-  if(!entry?.objectives?.[tier])return;
+  const mission=entry?.objectives,slot=Number(event.target.dataset.objectiveSlot);
+  const current=tier==='primary'?mission?.primary:mission?.secondaries[slot];
+  if(!current)return;
   const data=new FormData(event.target);
   const parameters=Object.fromEntries(MissionObjectives.fields.map(([name])=>[name,data.get(name)]));
-  const goal={...entry.objectives[tier],condition:data.get('condition'),status:data.get('status'),notes:data.get('notes'),parameters};
-  entry.objectives=MissionObjectives.restore({...entry.objectives,[tier]:goal});
-  save();render();document.querySelector('form[data-mission-goal="'+tier+'"] button')?.focus();return;
+  const goal={...current,condition:data.get('condition'),status:data.get('status'),notes:data.get('notes'),parameters};
+  const next={...mission,secondaries:[...mission.secondaries]};
+  if(tier==='primary')next.primary=goal;
+  else next.secondaries[slot]=goal;
+  entry.objectives=MissionObjectives.restore(next);
+  save();render();document.querySelector('form[data-mission-goal="'+tier+'"][data-objective-slot="'+slot+'"] button')?.focus();return;
  }
  if(event.target.id==='spTransactionForm'){
   event.preventDefault();
