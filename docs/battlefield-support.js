@@ -22,7 +22,7 @@ const homebrewVtols=[
  {"name":"Karnov Transport","id":"asset-karnov-transport","kind":"VTOL","role":"Transport","homebrew":true,"costs":[12],"mp":"11v","tmm":"5","range":"—","skill":"—","dv":"—","dc":"5","th":"5","specials":"APC2, No Turret"},
  {"name":"Marten","id":"asset-marten","kind":"VTOL","role":"Scout","homebrew":true,"costs":[13,15],"mp":"13v","tmm":"5","range":"3/6/9","skill":"6/5","dv":"3","dc":"4","th":"5","specials":"No Turret"},
  {"name":"Karnov Upgrade","id":"asset-karnov-upgrade","kind":"VTOL","role":"Transport","homebrew":true,"costs":[16,18],"mp":"10v","tmm":"5","range":"1/2/3","skill":"6/5","dv":"2×2","dc":"6","th":"5","specials":"APC2, AI"},
- {"name":"Karnov Gunship","id":"asset-karnov-gunship","kind":"VTOL","role":"Striker","homebrew":true,"costs":[17,20],"mp":"11v","tmm":"5","range":"1/2/3","skill":"6/5","dv":"2×8","dc":"5","th":"5","specials":"AI"},
+ {"name":"Karnov UR (Gunship)","id":"asset-karnov-gunship","kind":"VTOL","role":"Striker","homebrew":true,"costs":[14,16],"mp":"11v","tmm":"5","range":"1/2/3","skill":"6/5","dv":"2×4","dc":"5","th":"5","specials":"AI, No Turret, Spotter"},
  {"name":"Sprint","id":"asset-sprint","kind":"VTOL","role":"Scout","homebrew":true,"costs":[18],"mp":"13v","tmm":"5","range":"—","skill":"6*","dv":"—","dc":"4","th":"5","specials":"PRB, TAG, No Turret"},
  {"name":"Ripper","id":"asset-ripper","kind":"VTOL","role":"Transport","homebrew":true,"costs":[18,21],"mp":"12v","tmm":"5","range":"3/6/9","skill":"6/5","dv":"5×2","dc":"5","th":"5","specials":"APC1*, No Turret"},
  {"name":"Cobra","id":"asset-cobra","kind":"VTOL","role":"Transport","homebrew":true,"costs":[21,24],"mp":"8v","tmm":"4","range":"3/6/9","skill":"6/5","dv":"5","dc":"6","th":"5","specials":"APC3, AMS, No Turret"},
