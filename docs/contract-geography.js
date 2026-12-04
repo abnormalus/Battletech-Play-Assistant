@@ -94,7 +94,13 @@ const ContractGeography=(()=>{
  const southern=new Set(['aurigan','taurian','canopian']);
  function employers(destination,type,track,year,random){
   const region=destination.region;
-  const nearby=[...new Set([region,...nearest(destination).filter(system=>distance(destination,system)<=105).map(system=>system.region)])];
+  const reach=new Map([[region,0]]);
+  for(const system of nearest(destination)){
+   const separation=distance(destination,system);
+   if(separation>220)break;
+   if(!reach.has(system.region))reach.set(system.region,separation);
+  }
+  const nearby=[...reach.keys()];
   const weighted=items=>{
    let ticket=random()*items.reduce((sum,item)=>sum+item[1],0);
    for(const [value,weight] of items){ticket-=weight;if(ticket<0)return value;}
@@ -105,7 +111,7 @@ const ContractGeography=(()=>{
    const state=states[id];
    if(!state||state[1]!==category||(state[3]&&year<state[3])||id===exclude)return [];
    if(id==='kurita'&&!/covert|defen|relief|security/i.test(type))return [];
-   return [[id,state[2]*(id===region?3:1)]];
+   return [[id,state[2]*(id===region?3:1/(1+reach.get(id)/100))]];
   }));
   const local=track==='Defend'?['Planetary Government','Planetary Militia','Regional Governor']:
    ['Planetary Government','Local Noble House','Regional Governor','Merchant Consortium'];
