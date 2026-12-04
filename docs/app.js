@@ -2,7 +2,7 @@
 'use strict';
 const fields = {
  force: [['name','Force name'],['commander','Commanding officer'],['scale','Scale','number'],['bv','Available BV','number'],['bsp','Battlefield Support Points','number']],
- contract: [['name','Contract name'],['employer','Employer'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea'],['chainName','Chain name'],['chainPart','Chapter','number'],['chainTotal','Total chapters','number'],['chainCarryover','Incoming battlefield effects','textarea'],['chainId','Generated chain ID'],['chainTempo','Repair window'],['chainReward','Personnel reward'],['prototypeTransfer','Prototype retention terms'],['prototypePlatform','Prototype platform'],['militiaUnits','Militia detachment'],['militiaShare','Militia deployment share'],['militiaMinimum','Minimum militia survivors']],
+ contract: [['name','Contract name'],['employer','Employer'],['parentFaction','Parent faction'],['opforFaction','OPFOR faction'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea'],['chainName','Chain name'],['chainPart','Chapter','number'],['chainTotal','Total chapters','number'],['chainCarryover','Incoming battlefield effects','textarea'],['chainId','Generated chain ID'],['chainTempo','Repair window'],['chainReward','Personnel reward'],['prototypeTransfer','Prototype retention terms'],['prototypePlatform','Prototype platform'],['militiaUnits','Militia detachment'],['militiaShare','Militia deployment share'],['militiaMinimum','Minimum militia survivors']],
  employment: [['employer','Employer'],['unit','Unit'],['assignment','Assignment'],['forces','Forces committed'],['from','Start date','date'],['until','End date','date'],['location','Reporting location'],['transport','Transportation coverage %','number'],['pay','Monthly remuneration SP','number'],['support','Support and repairs'],['salvage','Salvage terms'],['command','Command rights'],['terms','Additional terms','textarea'],['employerSignature','Employer signatory'],['unitSignature','Unit signatory']],
  roster: [['unit','Unit / variant'],['bv','Battle Value','number'],['scrap','Scrap value SP','number'],['abilities','Unit abilities'],['damage','Damage','textarea'],['repair','Repair status'],['notes','In-play notes','textarea']],
  pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Existing ability notes','textarea'],['legacySpaSlots','Existing noted ability count','number'],['legacySpaPoints','Existing noted SPA points','number']],
@@ -187,7 +187,7 @@ function loadChainBranch(entry,index){
  const inherited=entry.contract;
  const offer=ContractBoard.fromSeed({system:inherited.location,scale:inherited.scale,traveling:1},missionCatalog,seed).find(item=>!item.travels&&!item.militia&&!item.trial);
  const {name,action,objective,version,...chain}=branch;
- state.contract={...offerTerms(offer),...chain,starting,reputation,name,action,employer:inherited.employer,location:inherited.location,
+ state.contract={...offerTerms(offer),...chain,starting,reputation,name,action,employer:inherited.employer,parentFaction:inherited.parentFaction,opforFaction:inherited.opforFaction,location:inherited.location,
   months:'1',planning:'Operational term: 1 month',
   brief:'Primary objective: '+objective+'\nRepair window: '+repairWindows[chain.chainTempo]};
  state.draft={id,base:{...offer.steps},steps:{...offer.steps},scale:offer.scale,grossTravel:0,travels:false};
@@ -472,7 +472,7 @@ function renderHistory() {
  const money=(v,suffix)=>v==null||v===''?'':fmt.format(numeric(v))+suffix;
  const list=state.history.slice().reverse().map(entry=>{
    const c=entry.contract;
-   const facts=[['Location',c.location],['Assignment',c.action],['Term',money(c.months,' months')],
+   const facts=[['Location',c.location],['Parent faction',c.parentFaction],['OPFOR faction',c.opforFaction],['Assignment',c.action],['Term',money(c.months,' months')],
     ['Base pay',money(c.baseSP,' SP/month')],['Support',[c.supportMode,money(c.support,'%')].filter(Boolean).join(' ')],
     ['Transportation',money(c.transport,'%')],['Salvage',[c.salvageMode,money(c.salvage,'%')].filter(Boolean).join(' ')],
     ['Command',c.command],['Reputation steps',String(entry.reputationUsed)],['Concession credits',String(entry.exchanges)]];
@@ -835,7 +835,7 @@ function validated(source) {
  if(base&&steps&&typeof draft.id==='string'&&draft.id.length<=60){
    const travels=draft.travels===true;
    cleaned.draft={id:draft.id,base,steps,scale:Math.max(1,Math.min(100,Math.floor(numeric(draft.scale)))),
-     grossTravel:travels?Math.max(0,Math.min(45000,numeric(draft.grossTravel))):0,travels};
+     grossTravel:travels?Math.max(0,Math.min(2000000,numeric(draft.grossTravel))):0,travels};
    if(!travels)cleaned.draft.steps.transport=base.transport;
  }
  const historySources=[source.history,source.msrbHistory,source.contract?.history];
@@ -1412,7 +1412,7 @@ function sharedTerms(source){
  return result.name?.trim()&&result.employer?.trim()?result:null;
 }
 function offerTerms(o){
- return {name:o.type===o.mission?o.type:o.type+' — '+o.mission,employer:o.employer,action:o.type,location:o.destination,
+ return {name:o.type===o.mission?o.type:o.type+' — '+o.mission,employer:o.employer,parentFaction:o.parentFaction||'',opforFaction:o.opforFaction||'',action:o.type,location:o.destination,
   scale:String(o.scale),base:String(o.base),baseSP:String(o.monthly),months:String(o.months),
   support:String(o.support),supportMode:o.supportMode,supportSP:'',transport:String(o.transportation),transportSP:String(o.coveredTravel),
   salvage:o.salvageMode==='Exchange'?'':String(o.salvage),salvageMode:o.salvageMode,salvageSP:'',command:o.command,
@@ -1486,8 +1486,8 @@ function offerCard(o) {
   ['Intensity',o.tracks+' track'+(o.tracks===1?'':'s')]
  ];
  return '<article class="offer"><div class="section-head"><span class="offer-route '+(o.travels?'travel':'')+'">'+(o.travels?'Travel required':'On-world')+'</span><span class="offer-risk">'+o.risk+' risk</span></div>'+
- '<h3>'+e(o.type)+'</h3><p class="offer-employer">'+e(o.employer)+' · '+e(o.destination)+'</p><p>'+e(ContractBoard.routeText(o))+'</p>'+
- (o.chain?'<p>'+e(chainTitle(o.chain))+'</p>':'')+'<div class="offer-track"><strong>'+e(o.mission)+'</strong><p>'+e(o.track)+' · '+e(o.terrain)+' · '+e(o.opponent)+'</p><p>'+e(o.objective)+'</p><p>'+e(o.condition)+'</p></div>'+
+ '<h3>'+e(o.type)+'</h3><p class="offer-employer">' +e(o.employer)+(o.parentFaction?' · '+e(o.parentFaction):'')+' · '+e(o.destination)+'</p><p>'+e(ContractBoard.routeText(o))+'</p>'+
+ (o.chain?'<p>'+e(chainTitle(o.chain))+'</p>':'')+'<div class="offer-track"><strong>'+e(o.mission)+'</strong><p>' +e(o.track)+' · '+e(o.terrain)+' · '+e(o.opponent)+(o.opforFaction?' · '+e(o.opforFaction):'')+'</p><p>'+e(o.objective)+'</p><p>'+e(o.condition)+'</p></div>'+
  (o.militia?'<p>'+e(o.militia.units.length+' trainee ’Mechs · Gunnery '+o.militia.gunnery+' / Piloting '+o.militia.piloting+' · '+
   (o.militia.adjustedBV===null?o.militia.share+'% BV reserved':fmt.format(o.militia.adjustedBV)+' BV deducted'))+'</p>':'')+
  (o.trial?'<p>'+e(ContractBoard.prototypePlatform(o.trial.platform))+' · '+e(o.trial.equipment)+' · '+(o.trial.transfer?'Possible ownership transfer':'Return after trial')+'</p>':'')+
@@ -1501,15 +1501,17 @@ function renderBoard() {
  const travel=p=>'<option value="'+p+'"'+(config.traveling===p?' selected':'')+'>'+p+' travel / '+(10-p)+' on-world</option>';
  const scale=config.scale ?? Math.min(100,Math.max(1,Math.trunc(numeric(state.force.scale))||1));
  const stamp=published?'Published board · '+published.options.traveling+' travel / '+(10-published.options.traveling)+' on-world · Scale '+published.options.scale:'No contracts published yet';
- return '<section class="sheet"><div class="section-head"><div><h2>Contract Board</h2><p>Generate ten mercenary offers for a Clan Invasion campaign.</p></div></div>'+
- '<form id="boardForm"><div class="fields"><label>Current system<input name="system" maxlength="80" value="'+esc(config.system||'')+'" placeholder="Current system"></label>'+
+ return '<section class="sheet"><div class="section-head"><div><h2>Contract Board</h2><p>Select a mapped system for nearby destinations and estimated travel. Unmapped origins use standard transit. Steiner cadre offers are available in and near Steiner territory.</p></div></div>'+
+ '<form id="boardForm"><div class="fields"><label>Current system<input name="system" list="contract-systems" maxlength="80" value="'+esc(config.system||state.contract.location||'')+'" placeholder="Choose a mapped system"></label>'+
+ '<datalist id="contract-systems">'+ContractGeography.systems.map(system=>'<option value="'+esc(system.name)+'"></option>').join('')+'</datalist>'+
+ '<label>Campaign year<input name="year" type="number" min="3025" max="3067" value="'+(config.year||Math.max(3025,Math.min(3067,Number(campaignMonthDate(state.campaignStart,state.month-1)?.slice(0,4))||3050)))+'" required></label>'+
  '<label>Force Scale<input name="scale" type="number" min="1" max="100" step="1" required value="'+scale+'"></label>'+
  '<label>Travel mix<select name="traveling">'+Array.from({length:9},(_,i)=>travel(i+1)).join('')+'</select></label>'+
  '<label>Training contract faction<select name="faction"><option value="">Local employers</option><option value="steiner"'+(config.faction==='steiner'?' selected':'')+'>House Steiner</option></select></label>'+
  '<label>Offer mix<select name="family"><option value="standard">Standard</option><option value="air-defense"'+(config.family==='air-defense'?' selected':'')+'>Air-defense operations</option></select></label>'+
  '<label>Global minimum scale<input name="minScale" type="number" min="1" max="100" value="'+esc(globalRange.min)+'"></label>'+
  '<label>Global maximum scale<input name="maxScale" type="number" min="1" max="100" value="'+esc(globalRange.max)+'"></label>'+
- '<label>Travel costs<select name="model"><option value="standard">Standard transit</option><option value="jumps"'+(config.model==='jumps'?' selected':'')+'>Estimate by jumps</option></select></label></div>'+
+ '<label>Travel costs<select name="model"><option value="standard">Standard transit rate</option><option value="jumps"'+(config.model==='jumps'?' selected':'')+'>Price by estimated jumps</option></select></label></div>'+
  '<div class="actions board-actions"><button class="primary" type="submit" name="destination" value="local">Generate contracts</button><button type="submit" name="destination" value="global">Generate global contracts</button><button type="button" data-action="open-skies">Load Open the Skies example</button>'+(offers.length?'<button type="button" data-action="export-board">Download board</button>':'')+'</div></form>'+
  '<p class="board-note">Terms use the Mercenaries Contract Steps Table. The generator chooses the offer mix, fictional destinations and scenarios. Jump counts are estimates for campaign planning.</p></section>'+
  '<section class="sheet"><div class="actions"><button type="button" data-action="view-local-contracts" aria-pressed="'+(contractView==='local')+'">Local</button>'+

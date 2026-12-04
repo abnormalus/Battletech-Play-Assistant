@@ -56,7 +56,7 @@ const ContractBoard = (() => {
  };
  function settings(input={}) {
   return {system:String(input.system||'').trim().slice(0,80),scale:range(input.scale,1,100,1),
-   traveling:range(input.traveling,1,9,6),model:input.model==='jumps'?'jumps':'standard',...(input.minScale!==undefined?{minScale:range(input.minScale,1,100,1),maxScale:range(input.maxScale,range(input.minScale,1,100,1),100,range(input.minScale,1,100,1))}:{}),...(input.family==='air-defense'?{family:'air-defense'}:{}),...(input.faction==='steiner'?{faction:'steiner'}:{})};
+   traveling:range(input.traveling,1,9,6),model:input.model==='jumps'?'jumps':'standard',...(input.minScale!==undefined?{minScale:range(input.minScale,1,100,1),maxScale:range(input.maxScale,range(input.minScale,1,100,1),100,range(input.minScale,1,100,1))}:{}),...(input.family==='air-defense'?{family:'air-defense'}:{}),...(input.faction==='steiner'?{faction:'steiner'}:{}),...(input.year!==undefined?{year:range(input.year,3025,3067,3050)}:{})};
  }
  const prototypeType='Prototype Field Trial';
  const trials=[
@@ -137,9 +137,15 @@ const ContractBoard = (() => {
   }
   const airProfiles=airOperations.map(item=>[item.name,item.track,2,[1,3],[item.missionId],['planetary liberation force','theater command'],['air-defense garrison','planetary defense force']]);
   const profileOrder=config.family==='air-defense'?shuffle([...airProfiles,profiles[pick(groups[4])],profiles[pick(groups[8])]]):shuffle(groups.map(pick)).map(index=>profiles[index]);
-  if(config.faction==='steiner'||prototype||militia)profileOrder[config.family==='air-defense'?profileOrder.findIndex(([name])=>!airOperation(name)):2]=config.faction==='steiner'?steinerProfile:prototype?prototypeProfile:militiaProfile;
+  const origin=config.year?ContractGeography.find(config.system):null;
+  const steinerNearby=!origin||origin.region==='steiner'||
+   ContractGeography.nearest(origin,'steiner').some(system=>ContractGeography.distance(origin,system)<=150);
+  const steiner=config.faction==='steiner'&&steinerNearby;
+  if(steiner||prototype||militia)profileOrder[config.family==='air-defense'?profileOrder.findIndex(([name])=>!airOperation(name)):2]=steiner?steinerProfile:prototype?prototypeProfile:militiaProfile;
   const travelOrder=shuffle(Array.from({length:10},(_,i)=>i<config.traveling));
-  const destinations=shuffle(places.filter(place=>place.toLowerCase()!==config.system.toLowerCase()));
+  const destinations=shuffle(config.year?(origin?ContractGeography.nearest(origin).slice(0,18):ContractGeography.systems):
+   places.filter(place=>place.toLowerCase()!==config.system.toLowerCase()));
+  const usedDestinations=new Set();
   const usedMissions=new Set();
   return profileOrder.map((profile,index)=>{
    const scale=config.minScale===undefined?config.scale:roll(config.minScale,config.maxScale);
@@ -154,11 +160,18 @@ const ContractBoard = (() => {
     trial?[trial.name,'Complete the assigned field tests and extract the telemetry. Keep the loaned '+prototypePlatform(trial.platform)+' from being destroyed and recover it during extraction. Its destruction fails the primary objective.']:
     operation?[operation.name,operation.primary]:catalog[missionId];
    const travels=travelOrder[index];
-   const jumps=travels&&config.model==='jumps'?roll(1,8):0;
+   let target=origin;
+   if(travels&&config.year){
+    const candidates=type===steinerType?(origin?ContractGeography.nearest(origin,'steiner'):destinations.filter(system=>system.region==='steiner')):destinations;
+    target=candidates.find(system=>!usedDestinations.has(system.name))||candidates[0];
+    if(target)usedDestinations.add(target.name);
+   }
+   const lightYears=travels&&origin&&target?ContractGeography.distance(origin,target):null;
+   const jumps=lightYears!==null?Math.max(1,Math.ceil(lightYears/30)):travels&&!config.year&&config.model==='jumps'?roll(1,8):0;
    const transit=travels?(jumps?Math.ceil(jumps/4):1):0;
    const deployedMonths=roll(...duration);
    const tracks=roll(Math.max(1,deployedMonths-1),deployedMonths);
-   const grossTravel=travels?(jumps?50+50*jumps:300)*scale:0;
+   const grossTravel=travels?(config.model==='jumps'&&jumps?50+50*jumps:300*transit)*scale:0;
    const travelStep=travels?roll(risk===1?1:0,4):0;
    const transportation=travelPercents[travelStep];
    const coveredTravel=Math.floor(grossTravel*transportation/100);
@@ -173,9 +186,11 @@ const ContractBoard = (() => {
    const salvage=salvageStep>=4?(salvageStep-3)*10:0;
    const salvageMode=salvageStep===1?'None':salvageStep===3?'Exchange':'Share';
    const commandStep=pick(risk===1?[7,8,8,11]:[3,7,8,11]);
+   const localTerms=target?ContractGeography.employers(target,type,track,config.year,random):null;
+   const employer=localTerms?.employer||pick(employers);
    return {index:index+1,type,track,mission,objective,trial,militia:militiaTerms,secondary:militiaTerms?'All trainees survive.':operation?.secondary,risk:['','Routine','Contested','High'][risk],
-    employer:pick(employers),opponent:pick(opponents),terrain:pick(operation?['Spaceport','Airfield','Industrial outskirts','Broken hills']:missionTerrain[missionId]||terrain),condition:pick(conditions[track]),
-    origin:config.system||'Current system', destination:travels?destinations.pop():config.system||'Current system',
+    employer,parentFaction:localTerms?.parentFaction,opforFaction:localTerms?.opforFaction,opponent:pick(opponents),terrain:pick(operation?['Spaceport','Airfield','Industrial outskirts','Broken hills']:missionTerrain[missionId]||terrain),condition:pick(conditions[track]),
+    origin:origin?.name||config.system||'Current system', destination:target?.name||(travels&&!config.year?destinations.pop():config.system)||'Current system',lightYears,
     travels,jumps,transit,deployedMonths,tracks,months:transit+deployedMonths,scale:scale,
     grossTravel,coveredTravel,transportation,base,monthly,maintenance,
     projectedNet:(monthly-maintenance)*(transit+deployedMonths)-grossTravel+coveredTravel,
@@ -185,7 +200,7 @@ const ContractBoard = (() => {
  }
  const supportText=o=>o.supportMode==='None'?'None':o.supportMode==='Battle'?`Battle ${o.support}% (full repairs; ${o.support}% eligible replacements)`:'Straight '+o.support+'% repairs';
  const salvageText=o=>o.salvageMode==='Exchange'?'Exchange (25% of salvage value toward repairs)':o.salvageMode==='None'?'None':o.salvage+'%';
- const routeText=o=>o.travels?o.origin+' to '+o.destination+(o.jumps?' · '+o.jumps+' estimated jumps':'')+' · '+o.transit+' transit month'+(o.transit===1?'':'s'):'On-world · '+o.destination;
+ const routeText=o=>o.travels?o.origin+' to '+o.destination+(o.lightYears!=null?' · ~'+Math.round(o.lightYears)+' light-years':'')+(o.jumps?' · '+o.jumps+' estimated jump'+(o.jumps===1?'':'s'):'')+' · '+o.transit+' transit month'+(o.transit===1?'':'s'):'On-world · '+o.destination;
  const prototypePlatform=platform=>platform==='vehicle'?'combat vehicle':'BattleMech';
  function missionBriefing(o) {
   return ['Terrain: '+o.terrain,'Opposition: '+o.opponent,
