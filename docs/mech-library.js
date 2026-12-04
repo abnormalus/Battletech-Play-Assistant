@@ -136,7 +136,7 @@ const MechLibrary = (() => {
     };
   }
 
-  function classicViewer(toolbar,title,generate,active){
+  function classicViewer(toolbar,title,generate,active,editable=false){
     const output=node('div','');
     const frame=node('iframe','');frame.className='classic-pdf-view';
     frame.title=title;frame.hidden=true;
@@ -144,16 +144,29 @@ const MechLibrary = (() => {
     const input=node('input','');input.type='file';input.accept='.pdf,application/pdf';input.hidden=true;
     const attach=node('button','Attach Classic blank PDF');attach.type='button';attach.hidden=true;
     attach.addEventListener('click',()=>input.click());
-    let url,run=0;
+    let url,run=0,revision=0;
+    const update=node('button','Update PDF preview');update.type='button';
+    update.addEventListener('click',()=>refresh());
+    function markStale(){
+      revision++;
+      disablePrint();
+    }
+    function disablePrint(){
+      link.removeAttribute('href');
+      link.setAttribute('aria-disabled','true');
+      link.title='Update the PDF preview before opening or printing.';
+    }
     function reset(){
       frame.hidden=true;frame.removeAttribute('src');link.hidden=true;link.removeAttribute('href');
       if(url){URL.revokeObjectURL(url);url=undefined;}
     }
     dialog.addEventListener('close',()=>{run++;reset();},{once:true});
     async function refresh(file){
-      const version=++run,repo=companyRepo;
+      const version=++run,sourceRevision=revision,repo=companyRepo;
       const current=()=>active()&&version===run;
-      reset();attach.hidden=true;
+      if(editable)disablePrint();
+      else reset();
+      attach.hidden=true;
       status.textContent=file&&repo?'Saving the Classic PDF template to GitHub…':'Preparing Classic record sheet…';
       try{
         if(file)await ClassicRecordPDF.attach(file,repo);
@@ -169,7 +182,11 @@ const MechLibrary = (() => {
         };
         const result=await generate(templateFor);
         if(!current())return;
+        if(revision!==sourceRevision){status.textContent='Update the PDF preview to include the latest edits.';return;}
+        const previous=url;
         url=URL.createObjectURL(result.pdf);frame.src=url;link.href=url;
+        if(previous)URL.revokeObjectURL(previous);
+        link.removeAttribute('aria-disabled');link.removeAttribute('title');
         frame.hidden=false;link.hidden=false;status.textContent=result.note||'';
       }catch(error){
         if(current()){
@@ -182,9 +199,11 @@ const MechLibrary = (() => {
       const file=input.files[0];input.value='';
       if(file)refresh(file);
     });
-    toolbar.append(attach,input,link);
+    toolbar.append(attach,input);
+    if(editable)toolbar.append(update);
+    toolbar.append(link);
     output.append(frame);
-    return {output,refresh};
+    return {output,refresh,markStale};
   }
 
 
@@ -311,15 +330,12 @@ const MechLibrary = (() => {
       const toolbar=node('div','');toolbar.className='actions sheet-toolbar';
       let details=unitDetails(unit,configuration);
       const combat=node('section','');combat.className='combat-tracker';
-      let repaint;
       const viewer=classicViewer(toolbar,entry.label,async templateFor=>{
         const selected=details,data=BattleTechSheetData.decode(unit,selected,pilot);
         return {pdf:await ClassicRecordPDF.fill(await templateFor(data),unit,selected,data,pilot)};
-      },active);
+      },active,Boolean(pilot?.saveCombat));
       function prepareTracker(){
-        if(pilot?.saveCombat)combatTracker(combat,{...BattleTechSheetData.decode(unit,details,pilot),tech:details.tech},pilot,()=>{
-          clearTimeout(repaint);repaint=setTimeout(()=>{if(active())viewer.refresh();},300);
-        });
+        if(pilot?.saveCombat)combatTracker(combat,{...BattleTechSheetData.decode(unit,details,pilot),tech:details.tech},pilot,viewer.markStale);
       }
       prepareTracker();
       if(details.alternatives.length){
