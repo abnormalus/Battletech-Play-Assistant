@@ -219,15 +219,18 @@ function militiaHistory(entry){
  const militia=ContractBoard.militiaPlan(entry.contract);
  if(!militia)return '';
  const entryIndex=state.history.indexOf(entry);
- const links=militia.units.map((unit,i)=>'<li><button type="button" data-action="militia-sheet" data-index="'+entryIndex+'" data-unit="'+i+'">'+esc(unit)+'</button></li>').join('');
- return '<details open><summary>Militia detachment · Gunnery 5 / Piloting 6</summary><ul>'+links+'</ul>'+
-  '<p>'+militia.share+'% of the deployment BV cap reserved.</p>'+
+ const links=militia.units.map((unit,i)=>'<li><button type="button" data-action="militia-sheet" data-index="'+entryIndex+'" data-unit="'+i+'">'+esc(unit)+'</button>'+(militia.unitBV[i]?' · '+fmt.format(militia.unitBV[i])+' BV':'')+'</li>').join('');
+ return '<details open><summary>'+(militia.adjustedBV===null?'Militia detachment':'Steiner assault detachment')+
+  ' · Gunnery '+militia.gunnery+' / Piloting '+militia.piloting+'</summary><ul>'+links+'</ul>'+
+  '<p>'+(militia.adjustedBV===null?militia.share+'% of the deployment BV cap reserved.':fmt.format(militia.adjustedBV)+' skill-adjusted BV deducted from deployment.')+'</p>'+
   (Number.isInteger(entry.resolution?.militiaSurvivors)?'<p>'+entry.resolution.militiaSurvivors+' of '+militia.units.length+' trainees survived.</p>':'')+'</details>';
 }
 async function viewMilitiaSheet(entry,index){
- const unit=ContractBoard.militiaPlan(entry?.contract)?.units[index];
+ const detachment=ContractBoard.militiaPlan(entry?.contract);
+ const unit=detachment?.units[index];
  if(!unit)return;
- const crew={name:'Militia trainee '+(index+1),gunnery:'5',piloting:'6'};
+ const crew={name:(detachment.adjustedBV===null?'Militia':'Steiner')+' trainee '+(index+1),
+  gunnery:String(detachment.gunnery),piloting:String(detachment.piloting)};
  try{
   const {exact}=await MechLibrary.searchRoster(unit);
   if(exact){
@@ -444,12 +447,12 @@ function signedContractPrint(entry){
   group('Signed terms',terms(contract,fields.contract,['name','scale','brief','planning','starting','reputation','prototypeTransfer','prototypePlatform','militiaUnits','militiaShare','militiaMinimum',...chainFields]))+
   group('Contract chain',block(chainTitle(contract))+block(contract.chainCarryover))+
   group('Mission briefing',block(brief.brief))+group('Prototype loan',block(prototypeLoan(entry)?.unit))+
-  group('Militia detachment',block(ContractBoard.militiaPlan(contract)?.units.join(', ')))+
+  group('Training detachment',block(ContractBoard.militiaPlan(contract)?.units.join(', ')))+
   group('Mission objectives',objectives,'objectives')+
   group('Mission planning',block(brief.planning))+
   group('Employment agreement',terms(agreement,fields.employment,repeated),'agreement')+
   (resolution?group('Recorded resolution',block(resolution.outcome+(resolution.month?' · Month '+resolution.month:'')+
-    ' · Settlement '+fmt.format(resolution.paid)+' SP · Scrap proceeds '+fmt.format(resolution.scrap)+' SP · Reputation '+fmt.format(resolution.rep)) +block(resolution.notes)+block(defenseEffects(resolution))+block(resolution.prototypeDisposition)+block(Number.isInteger(resolution.militiaSurvivors)?'Militia survivors: '+resolution.militiaSurvivors:'')):'')+
+    ' · Settlement '+fmt.format(resolution.paid)+' SP · Scrap proceeds '+fmt.format(resolution.scrap)+' SP · Reputation '+fmt.format(resolution.rep)) +block(resolution.notes)+block(defenseEffects(resolution))+block(resolution.prototypeDisposition)+block(Number.isInteger(resolution.militiaSurvivors)?'Trainee survivors: '+resolution.militiaSurvivors:'')):'')+
   gm+'</main></body></html>';
 }
 function openSignedContractPrint(entry){
@@ -692,8 +695,8 @@ function resolveContract(event) {
  const militia=ContractBoard.militiaPlan(entry.contract);
  if(militia){
   const count=form.get('militiaSurvivors'),survivors=Number(count);
-  if(!count||!Number.isInteger(survivors)||survivors<0||survivors>militia.units.length){$('#resolutionError').textContent='Enter the number of militia pilots who survived.';return;}
-  if(result.outcome==='Completed'&&survivors<militia.minimum){$('#resolutionError').textContent='Too few militia pilots survived to complete the primary objective.';return;}
+  if(!count||!Number.isInteger(survivors)||survivors<0||survivors>militia.units.length){$('#resolutionError').textContent='Enter the number of trainee pilots who survived.';return;}
+  if(result.outcome==='Completed'&&survivors<militia.minimum){$('#resolutionError').textContent='Too few trainee pilots survived to complete the primary objective.';return;}
   result.militiaSurvivors=survivors;
  }
  const retain=Boolean(loan&&form.get('retainPrototype'));
@@ -1414,7 +1417,7 @@ function offerTerms(o){
   support:String(o.support),supportMode:o.supportMode,supportSP:'',transport:String(o.transportation),transportSP:String(o.coveredTravel),
   salvage:o.salvageMode==='Exchange'?'':String(o.salvage),salvageMode:o.salvageMode,salvageSP:'',command:o.command,
   brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o),prototypeTransfer:o.trial?.transfer?'eligible':'',prototypePlatform:o.trial?.platform||'',
-  militiaUnits:o.militia?.units.join('\n')||'',militiaShare:o.militia?String(o.militia.share):'',militiaMinimum:o.militia?String(o.militia.minimum):'',...o.chain};
+  militiaUnits:o.militia?.units.join('\n')||'',militiaShare:o.militia?.share?String(o.militia.share):'',militiaMinimum:o.militia?String(o.militia.minimum):'',...o.chain};
 }
 async function readGlobalContracts(){
  const repo=companyRepo;
@@ -1485,7 +1488,8 @@ function offerCard(o) {
  return '<article class="offer"><div class="section-head"><span class="offer-route '+(o.travels?'travel':'')+'">'+(o.travels?'Travel required':'On-world')+'</span><span class="offer-risk">'+o.risk+' risk</span></div>'+
  '<h3>'+e(o.type)+'</h3><p class="offer-employer">'+e(o.employer)+' · '+e(o.destination)+'</p><p>'+e(ContractBoard.routeText(o))+'</p>'+
  (o.chain?'<p>'+e(chainTitle(o.chain))+'</p>':'')+'<div class="offer-track"><strong>'+e(o.mission)+'</strong><p>'+e(o.track)+' · '+e(o.terrain)+' · '+e(o.opponent)+'</p><p>'+e(o.objective)+'</p><p>'+e(o.condition)+'</p></div>'+
- (o.militia?'<p>'+e(o.militia.units.length+' militia ’Mechs · Gunnery 5 / Piloting 6 · '+o.militia.share+'% BV reserved')+'</p>':'')+
+ (o.militia?'<p>'+e(o.militia.units.length+' trainee ’Mechs · Gunnery '+o.militia.gunnery+' / Piloting '+o.militia.piloting+' · '+
+  (o.militia.adjustedBV===null?o.militia.share+'% BV reserved':fmt.format(o.militia.adjustedBV)+' BV deducted'))+'</p>':'')+
  (o.trial?'<p>'+e(ContractBoard.prototypePlatform(o.trial.platform))+' · '+e(o.trial.equipment)+' · '+(o.trial.transfer?'Possible ownership transfer':'Return after trial')+'</p>':'')+
  '<dl>'+facts.map(([label,value])=>'<div><dt>'+label+'</dt><dd>'+e(value)+'</dd></div>').join('')+'</dl>'+
  '<button data-action="load-offer" data-index="'+o.index+'">Load into contract sheet</button></article>';
@@ -1501,6 +1505,7 @@ function renderBoard() {
  '<form id="boardForm"><div class="fields"><label>Current system<input name="system" maxlength="80" value="'+esc(config.system||'')+'" placeholder="Current system"></label>'+
  '<label>Force Scale<input name="scale" type="number" min="1" max="100" step="1" required value="'+scale+'"></label>'+
  '<label>Travel mix<select name="traveling">'+Array.from({length:9},(_,i)=>travel(i+1)).join('')+'</select></label>'+
+ '<label>Training contract faction<select name="faction"><option value="">Local employers</option><option value="steiner"'+(config.faction==='steiner'?' selected':'')+'>House Steiner</option></select></label>'+
  '<label>Offer mix<select name="family"><option value="standard">Standard</option><option value="air-defense"'+(config.family==='air-defense'?' selected':'')+'>Air-defense operations</option></select></label>'+
  '<label>Global minimum scale<input name="minScale" type="number" min="1" max="100" value="'+esc(globalRange.min)+'"></label>'+
  '<label>Global maximum scale<input name="maxScale" type="number" min="1" max="100" value="'+esc(globalRange.max)+'"></label>'+

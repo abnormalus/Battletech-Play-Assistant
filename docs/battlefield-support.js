@@ -216,7 +216,7 @@ const catalog=[...aerospaceDefenseAssets,...antiAircraftAssets,...targetBuilding
   const units=deploymentUnits().filter(unit=>set.has(unit.id));
   const companyBV=units.reduce((sum,unit)=>sum+unit.bv,0);
   const militia=deployedMilitia();
-  const militiaBV=militia?30*scale*militia.share:0;
+  const militiaBV=militia?.adjustedBV??(militia?30*scale*militia.share:0);
   const deployed=companyBV+militiaBV;
   return {scale,units,deployed,companyBV,militia,militiaBV,...limits(scale,deployed)};
  }
@@ -224,7 +224,7 @@ const catalog=[...aerospaceDefenseAssets,...antiAircraftAssets,...targetBuilding
   const form=$('#bsp-deployment-form');
   const summary=readDeployment(form);
   $('#bsp-deployment-summary').textContent=(summary.militia?money(summary.companyBV)+' / '+money(summary.maxBV-summary.militiaBV)+
-   ' company BV · '+money(summary.militiaBV)+' BV reserved for '+summary.militia.units.length+' militia ’Mechs · ':'')+money(summary.deployed)+' / '+money(summary.maxBV)+' BV deployed · '+summary.base+' base + '+summary.bonus+' converted = '+summary.allowance+' BSP';
+   ' company BV · '+money(summary.militiaBV)+' BV '+(summary.militia.adjustedBV===null?'reserved':'deducted')+' for '+summary.militia.units.length+' trainee ’Mechs · ':'')+money(summary.deployed)+' / '+money(summary.maxBV)+' BV deployed · '+summary.base+' base + '+summary.bonus+' converted = '+summary.allowance+' BSP';
  }
  function beginOffer(offer){
   if(plan()?.id!==offer.id){
@@ -746,7 +746,7 @@ const catalog=[...aerospaceDefenseAssets,...antiAircraftAssets,...targetBuilding
     event.preventDefault();
     const result=readDeployment(event.target);
     if(result.militia&&result.militia.units.length>ContractBoard.militiaUnitLimit(result.scale)){
-     $('#bsp-deployment-summary').textContent='This scale cannot deploy all '+result.militia.units.length+' militia ’Mechs.';return;
+     $('#bsp-deployment-summary').textContent='This scale cannot deploy all '+result.militia.units.length+' trainee ’Mechs.';return;
     }
     if(result.deployed>result.maxBV){$('#bsp-deployment-summary').textContent='Deployment exceeds '+money(result.maxBV)+' BV.';return;}
     Object.assign(selected(),{scale:result.scale,units:result.units.map(unit=>unit.id),pilots:result.units.map(unit=>unit.pilot?.id).filter(Boolean),deployed:result.deployed,budget:result.allowance,confirmed:true});

@@ -56,7 +56,7 @@ const ContractBoard = (() => {
  };
  function settings(input={}) {
   return {system:String(input.system||'').trim().slice(0,80),scale:range(input.scale,1,100,1),
-   traveling:range(input.traveling,1,9,6),model:input.model==='jumps'?'jumps':'standard',...(input.minScale!==undefined?{minScale:range(input.minScale,1,100,1),maxScale:range(input.maxScale,range(input.minScale,1,100,1),100,range(input.minScale,1,100,1))}:{}),...(input.family==='air-defense'?{family:'air-defense'}:{})};
+   traveling:range(input.traveling,1,9,6),model:input.model==='jumps'?'jumps':'standard',...(input.minScale!==undefined?{minScale:range(input.minScale,1,100,1),maxScale:range(input.maxScale,range(input.minScale,1,100,1),100,range(input.minScale,1,100,1))}:{}),...(input.family==='air-defense'?{family:'air-defense'}:{}),...(input.faction==='steiner'?{faction:'steiner'}:{})};
  }
  const prototypeType='Prototype Field Trial';
  const trials=[
@@ -68,6 +68,13 @@ const ContractBoard = (() => {
   {name:'Field Trial — Quiet Relay',platform:'vehicle',equipment:'Experimental communications and telemetry suite',test:'Transmit a test report from two designated map locations and verify each transmission.'}
  ];
  const militiaType='Train Militia';
+ const steinerType='Steiner Assault Cadre';
+ const steinerProfile=[steinerType,'Defend',2,[1,1],[22],['House Steiner'],['hostile border patrol','rival mercenary force']];
+ const steinerAssaults=new Map([
+  ['Atlas AS7-D',1897],['Banshee BNC-3E',1422],['Zeus ZEU-6S',1348],['Awesome AWS-8Q',1605],
+  ['Stalker STK-3F',1559],['Cyclops CP-10-Z',1317],['BattleMaster BLR-1G',1519]
+ ]);
+ const steinerBV=unit=>Math.round(steinerAssaults.get(unit)*81/100);
  const militiaProfile=[militiaType,'Defend',2,[1,1],[22],['planetary militia','municipal defense command'],['local raiding force','hostile border patrol']];
  const militiaLights=[
   'Locust LCT-1V','Stinger STG-3R','Wasp WSP-1A','Flea FLE-4','Commando COM-2D','Locust LCT-1M',
@@ -82,11 +89,15 @@ const ContractBoard = (() => {
  const militiaDetachmentCap=7;
  const militiaUnitLimit=scale=>Number(scale)<2?1:Math.min(militiaDetachmentCap,Math.floor(Number(scale)||1)+1);
  function militiaPlan(contract){
-  if(contract?.action!==militiaType)return null;
+  const steiner=contract?.action===steinerType;
+  if(!steiner&&contract?.action!==militiaType)return null;
   const units=String(contract.militiaUnits||'').split('\n').map(name=>name.trim().slice(0,120)).filter(Boolean).slice(0,militiaDetachmentCap);
   const share=Number(contract.militiaShare),minimum=Number(contract.militiaMinimum);
-  if(!units.length||!Number.isInteger(share)||share<40||share>60||!Number.isInteger(minimum)||minimum<1||minimum>units.length)return null;
-  return {units,share,minimum};
+  if(steiner&&units.some(unit=>!steinerAssaults.has(unit)))return null;
+  if(!units.length||(!steiner&&(!Number.isInteger(share)||share<40||share>60))||!Number.isInteger(minimum)||minimum<1||minimum>units.length)return null;
+  return {units,share,minimum,gunnery:steiner?6:5,piloting:6,
+   adjustedBV:steiner?units.reduce((sum,unit)=>sum+steinerBV(unit),0):null,
+   unitBV:steiner?units.map(steinerBV):[]};
  }
  const prototypeProfile=[prototypeType,'Meeting Engagement',2,[1,1],[112],['independent design bureau','combat equipment manufacturer'],['rival test-range raiders','industrial recovery team']];
  function generate(input,catalog,random=Math.random,prototype=null,militia=false) {
@@ -109,11 +120,24 @@ const ContractBoard = (() => {
    const lightChance=scale===1?75:scale===2?65:55;
    const units=Array.from({length:count-Number(Boolean(commander))},()=>(roll(1,100)<=lightChance?lights:mediums).pop());
    if(commander)units.push(commander);
-   return {units,share,minimum:Math.ceil(count/2),commander};
+   return {units,share,minimum:Math.ceil(count/2),commander,gunnery:5,piloting:6,adjustedBV:null};
+  }
+  function steinerDetachment(scale){
+   const limit=militiaUnitLimit(scale);
+   const count=roll(Math.max(1,Math.floor(limit/2)),limit);
+   const budget=1800*scale;
+   const units=[];
+   let adjustedBV=0;
+   for(const unit of shuffle([...steinerAssaults.keys()])){
+    if(units.length===count)break;
+    const cost=steinerBV(unit);
+    if(adjustedBV+cost<=budget){units.push(unit);adjustedBV+=cost;}
+   }
+   return {units,minimum:Math.ceil(units.length/2),gunnery:6,piloting:6,adjustedBV,unitBV:units.map(steinerBV)};
   }
   const airProfiles=airOperations.map(item=>[item.name,item.track,2,[1,3],[item.missionId],['planetary liberation force','theater command'],['air-defense garrison','planetary defense force']]);
   const profileOrder=config.family==='air-defense'?shuffle([...airProfiles,profiles[pick(groups[4])],profiles[pick(groups[8])]]):shuffle(groups.map(pick)).map(index=>profiles[index]);
-  if(prototype||militia)profileOrder[config.family==='air-defense'?profileOrder.findIndex(([name])=>!airOperation(name)):2]=prototype?prototypeProfile:militiaProfile;
+  if(config.faction==='steiner'||prototype||militia)profileOrder[config.family==='air-defense'?profileOrder.findIndex(([name])=>!airOperation(name)):2]=config.faction==='steiner'?steinerProfile:prototype?prototypeProfile:militiaProfile;
   const travelOrder=shuffle(Array.from({length:10},(_,i)=>i<config.traveling));
   const destinations=shuffle(places.filter(place=>place.toLowerCase()!==config.system.toLowerCase()));
   const usedMissions=new Set();
@@ -125,8 +149,8 @@ const ContractBoard = (() => {
    const missionId=operation?.missionId??pick(available.length?available:ids.filter(id=>catalog[id]));
    usedMissions.add(missionId);
    const trial=type===prototypeType?prototype:null;
-   const militiaTerms=type===militiaType?militiaDetachment(scale):null;
-   const [mission,objective]=militiaTerms?['Under Field Conditions','Complete the live-fire training exercise and bring at least '+militiaTerms.minimum+' of '+militiaTerms.units.length+' militia pilots back alive.']:
+   const militiaTerms=type===steinerType?steinerDetachment(scale):type===militiaType?militiaDetachment(scale):null;
+   const [mission,objective]=militiaTerms?['Under Field Conditions','Complete the live-fire training exercise and bring at least '+militiaTerms.minimum+' of '+militiaTerms.units.length+' trainee pilots back alive.']:
     trial?[trial.name,'Complete the assigned field tests and extract the telemetry. Keep the loaned '+prototypePlatform(trial.platform)+' from being destroyed and recover it during extraction. Its destruction fails the primary objective.']:
     operation?[operation.name,operation.primary]:catalog[missionId];
    const travels=travelOrder[index];
@@ -149,7 +173,7 @@ const ContractBoard = (() => {
    const salvage=salvageStep>=4?(salvageStep-3)*10:0;
    const salvageMode=salvageStep===1?'None':salvageStep===3?'Exchange':'Share';
    const commandStep=pick(risk===1?[7,8,8,11]:[3,7,8,11]);
-   return {index:index+1,type,track,mission,objective,trial,militia:militiaTerms,secondary:militiaTerms?'All militia pilots survive.':operation?.secondary,risk:['','Routine','Contested','High'][risk],
+   return {index:index+1,type,track,mission,objective,trial,militia:militiaTerms,secondary:militiaTerms?'All trainees survive.':operation?.secondary,risk:['','Routine','Contested','High'][risk],
     employer:pick(employers),opponent:pick(opponents),terrain:pick(operation?['Spaceport','Airfield','Industrial outskirts','Broken hills']:missionTerrain[missionId]||terrain),condition:pick(conditions[track]),
     origin:config.system||'Current system', destination:travels?destinations.pop():config.system||'Current system',
     travels,jumps,transit,deployedMonths,tracks,months:transit+deployedMonths,scale:scale,
@@ -167,9 +191,12 @@ const ContractBoard = (() => {
   return ['Terrain: '+o.terrain,'Opposition: '+o.opponent,
    'Intensity: '+o.tracks+' planned track'+(o.tracks===1?'':'s'),'Opening track: '+o.track,
    'Primary objective: '+o.objective,'Complication: '+o.condition,
-   ...(o.militia?['Militia detachment (Gunnery 5 / Piloting 6): '+o.militia.units.join(', '),
+   ...(o.militia?[(o.militia.adjustedBV===null?'Militia detachment':'Steiner assault detachment')+
+    ' (Gunnery '+o.militia.gunnery+' / Piloting '+o.militia.piloting+'): '+o.militia.units.map((unit,index)=>
+     o.militia.adjustedBV===null?unit:unit+' ('+o.militia.unitBV[index]+' BV)').join(', '),
     ...(o.militia.commander?['Militia command ’Mech: '+o.militia.commander+'.']:[]),
-    'Deployment: Reserve '+o.militia.share+'% of the scaled BV cap for the militia detachment.',
+    o.militia.adjustedBV===null?'Deployment: Reserve '+o.militia.share+'% of the scaled BV cap for the militia detachment.':
+    'Deployment: Deduct '+o.militia.adjustedBV+' skill-adjusted BV for the Steiner detachment.',
     'Secondary objective: '+o.secondary]:[]),
    ...(o.trial?['Employer loan: One '+prototypePlatform(o.trial.platform)+' fitted with the '+o.trial.equipment.toLowerCase()+'. Choose an era-appropriate record sheet before deployment.',
     'Field test: '+o.trial.test,

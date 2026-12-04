@@ -305,7 +305,7 @@ const MissionObjectives=(()=>{
   const goal=briefing||operation?{id:'briefing',category,title:operation?.name||'Contract briefing objective',condition:briefing||operation.primary}:
    pick(primary.filter(row=>row.category===category));
   const militia=ContractBoard.militiaPlan(contract);
-  if(militia)return restore({primary:goal,secondaries:[{id:'militia-survival',category,title:'All trainees survive',condition:'Bring all '+militia.units.length+' militia pilots back alive.'}]});
+  if(militia)return restore({primary:goal,secondaries:[{id:'militia-survival',category,title:'All trainees survive',condition:'Bring all '+militia.units.length+' trainee pilots back alive.'}]});
   const count=pick([1,2,2,3,3,3,3,4,4,5]);
   const pool=candidates(goal);
   const secondaries=operation?[{id:operation.id,category:operation.secondaryCategory,title:operation.secondary,condition:operation.secondary}]:[];
