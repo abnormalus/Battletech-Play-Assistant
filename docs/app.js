@@ -803,6 +803,7 @@ function validated(source) {
               .filter(([key,value])=>key.length<=320&&Number.isSafeInteger(value)&&value>0&&value<=50000).slice(0,500))];
           }));
         }
+        if(Number.isInteger(row.introductionYear)&&row.introductionYear>0&&row.introductionYear<=9999)clean.introductionYear=row.introductionYear;
         if(typeof row.config==='string')clean.config=row.config.slice(0,120);
         if(formationIds.has(row.formationId))clean.formationId=row.formationId;
         else if(typeof row.formation==='string'&&row.formation.trim()){
@@ -918,7 +919,7 @@ function totals() {
 function recordCrew(row,editable=false){
  const roster=state.roster;
  const pilot=state.pilots.find(pilot=>pilot.id===row.pilotId);
- return {...pilot,special:SpecialPilotAbilities.summarize(pilot),damage:row.damage,repair:row.repair,combat:row.combat,
+ return {...pilot,special:SpecialPilotAbilities.summarize(pilot),damage:row.damage,repair:row.repair,combat:row.combat,introductionYear:row.introductionYear??null,
   saveCombat:editable?combat=>{
    if(state.roster!==roster||!roster.includes(row))return false;
    row.combat=combat;save();return true;
@@ -1067,6 +1068,10 @@ function rosterNameInput(input) {
 function applyUnitDetails(row,details,refresh=true){
  if(!details||!state.roster.includes(row))return;
  if(details.config!==undefined)row.config=details.config;
+ if(details.introductionYear!==undefined){
+  if(details.introductionYear===null)delete row.introductionYear;
+  else row.introductionYear=details.introductionYear;
+ }
  if(details.spaDetected)row.spaDetected=details.spaDetected;
  if(details.scrap!==undefined)row.scrap=String(details.scrap);
  if(details.bv!==undefined&&details.bv!=='')row.bv=String(details.bv);

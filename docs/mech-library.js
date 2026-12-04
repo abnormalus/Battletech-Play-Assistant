@@ -6,6 +6,8 @@ const MechLibrary = (() => {
   let indexingRepository;
   let indexingPromise;
   const query = dialog.querySelector('#mechQuery');
+  const availability=dialog.querySelector('#mechAvailableYear');
+  let resultVersion=0,resultTimer;
   const results = dialog.querySelector('#mechResults');
   const status = dialog.querySelector('#mechStatus');
   const sheet = dialog.querySelector('#mechSheet');
@@ -121,8 +123,26 @@ const MechLibrary = (() => {
     return mech;
   }
 
-  function unitDetails(unit, configuration) {
-    const alternatives=[...unit.querySelectorAll(':scope > loadout')];
+  function validYear(value){
+    const year=Number(value);
+    return Number.isInteger(year)&&year>0&&year<=9999?year:null;
+  }
+  function introductionYear(unit,loadout){
+    return validYear(field(loadout,':scope > loadout_year'))??validYear(field(unit,':scope > year'));
+  }
+  function availableBy(unit,loadout,cutoff){
+    const year=introductionYear(unit,loadout);
+    return !cutoff||(year!==null&&year<=cutoff);
+  }
+  function readDesign(entry){
+    if(!entry.design)entry.design=Promise.resolve().then(()=>entry.read()).then(parseUnit).catch(error=>{
+      delete entry.design;
+      throw error;
+    });
+    return entry.design;
+  }
+  function unitDetails(unit, configuration, cutoff) {
+    const alternatives=[...unit.querySelectorAll(':scope > loadout')].filter(loadout=>availableBy(unit,loadout,cutoff));
     const selected=alternatives.find(item=>item.getAttribute('name')===configuration)||
       alternatives.find(item=>/^prime$/i.test(item.getAttribute('name')))||alternatives[0];
     const tech=field(unit,':scope > techbase');
@@ -132,7 +152,7 @@ const MechLibrary = (() => {
       config:selected?.getAttribute('name')||'',
       bv:field(selected,':scope > battle_value')||field(unit,':scope > battle_value'),
       scrap:Number.isFinite(tons)&&tons>0?tons*(/clan|mixed/i.test(tech)||/mixed/i.test(field(unit,':scope > baseloadout > info'))?15:10):undefined,
-      alternatives,selected,tech,tons,spaDetected:SpecialPilotAbilities.inspectDesign(unit)
+      introductionYear:introductionYear(unit,selected),alternatives,selected,tech,tons,spaDetected:SpecialPilotAbilities.inspectDesign(unit)
     };
   }
 
@@ -319,16 +339,19 @@ const MechLibrary = (() => {
     }
     render();
   }
-  async function openEntry(entry,configuration,onChange,pilot){
+  async function openEntry(entry,configuration,onChange,pilot,cutoff){
     const id=++requestId;
     const active=()=>id===requestId&&dialog.open;
     sheet.replaceChildren();
     status.textContent='Opening '+entry.label+'…';
     try{
-      const unit=parseUnit(await entry.read());
+      const unit=await readDesign(entry);
       if(!active())return;
       const toolbar=node('div','');toolbar.className='actions sheet-toolbar';
-      let details=unitDetails(unit,configuration);
+      let details=unitDetails(unit,configuration,cutoff);
+      const yearLabel=node('span','');
+      const showYear=()=>{yearLabel.textContent=details.introductionYear?'Introduced '+details.introductionYear:'Introduction year unrecorded';};
+      showYear();toolbar.append(yearLabel);
       const combat=node('section','');combat.className='combat-tracker';
       const viewer=classicViewer(toolbar,entry.label,async templateFor=>{
         const selected=details,data=BattleTechSheetData.decode(unit,selected,pilot);
@@ -347,7 +370,7 @@ const MechLibrary = (() => {
         }
         selection.value=details.config;
         selection.addEventListener('change',()=>{
-          details=unitDetails(unit,selection.value);
+          details=unitDetails(unit,selection.value,cutoff);showYear();
           onChange?.(details);
           prepareTracker();
           viewer.refresh();
@@ -362,7 +385,7 @@ const MechLibrary = (() => {
           choose({path:entry.path,repoId:entry.repoId},details.title,details.bv,details);
         });
         toolbar.prepend(link);
-      }else if(onChange&&configuration!==details.config)onChange(details);
+      }else if(onChange&&(configuration!==details.config||pilot?.introductionYear!==details.introductionYear))onChange(details);
       sheet.replaceChildren(toolbar,...(pilot?.saveCombat?[combat]:[]),viewer.output);
       await viewer.refresh();
     }catch(error){if(active())status.textContent=error.message;}
@@ -385,32 +408,57 @@ const MechLibrary = (() => {
   }
 
   async function readRosterEntry(entry) {
-    const mech = parseUnit(await entry.read());
+    const mech = await readDesign(entry);
     if (!entries.includes(entry)) throw Error('The unit library changed. Search again.');
     return {...unitDetails(mech),ref:{path:entry.path,repoId:entry.repoId}};
   }
 
-  function renderResults() {
-    const search = normalize(query.value);
+  async function renderResults(){
+    const version=++resultVersion;
+    const search=normalize(query.value);
+    const cutoff=validYear(availability.value);
     results.replaceChildren();
-    if (!search) {
-      results.append(node('p', 'Enter a mech or vehicle name or model number.'));
+    if(!search){
+      results.append(node('p','Enter a mech or vehicle name or model number.'));
       return;
     }
-    const matches = nameMatches(query.value);
+    const matches=nameMatches(query.value);
     if(!matches.length){
       const add=node('button','Add this design');add.type='button';
       add.addEventListener('click',()=>showAddDesign(query.value,pickUnit));
       results.append(add);return;
     }
-    results.append(node('p', matches.length ? 'Showing ' + Math.min(matches.length, 50) + ' of ' + matches.length + ' matches.' : 'No matching unit files.'));
-    for (const entry of matches.slice(0, 50)) {
-      const button = node('button', entry.label);
-      button.type = 'button';
-      button.title = entry.path;
-      button.addEventListener('click', () => openEntry(entry));
-      results.append(button);
+    const message=node('p','Reading introduction years…');
+    results.append(message);
+    let visible=0;
+    for(let start=0;start<matches.length&&visible<50;start+=6){
+      const batch=matches.slice(start,start+6);
+      const dates=await Promise.all(batch.map(async entry=>{
+        try{
+          const unit=await readDesign(entry);
+          const alternatives=[...unit.querySelectorAll(':scope > loadout')];
+          const years=(alternatives.length?alternatives:[null]).map(loadout=>introductionYear(unit,loadout));
+          const known=years.filter(year=>year!==null);
+          return known.length?Math.min(...known):null;
+        }catch{return null;}
+      }));
+      if(version!==resultVersion)return;
+      for(let k=0;k<batch.length&&visible<50;k++){
+        const entry=batch[k],year=dates[k];
+        if(cutoff&&(year===null||year>cutoff))continue;
+        const button=node('button',entry.label+' · '+(year===null?'Year unrecorded':'Introduced '+year));
+        button.type='button';button.title=entry.path;
+        button.addEventListener('click',()=>openEntry(entry,undefined,undefined,undefined,cutoff));
+        results.append(button);visible++;
+      }
+      message.textContent='Showing '+visible+(cutoff?' available by '+cutoff:'')+' of '+matches.length+' name matches.';
     }
+    if(!visible&&cutoff)message.textContent='No designs with a recorded introduction year available by '+cutoff+'. Clear the year to see all name matches.';
+  }
+  function queueResults(){
+    resultVersion++;
+    clearTimeout(resultTimer);
+    resultTimer=setTimeout(renderResults,250);
   }
 
   async function indexGitHub() {
@@ -487,7 +535,8 @@ const MechLibrary = (() => {
       if (id === requestId) status.textContent = error.message;
     }
   });
-  query.addEventListener('input', renderResults);
+  query.addEventListener('input',queueResults);
+  availability.addEventListener('input',queueResults);
   window.addEventListener('company-repository-changed', () => {
     indexedRepository = undefined;
     indexingRepository = undefined;
@@ -553,6 +602,9 @@ const MechLibrary = (() => {
       return;
     }
     box.append(node('p','Attaching a design saves it to '+repo.name+' and adds it to the shared library.'));
+    const yearLabel=node('label','Introduction year if missing from the design');
+    const yearField=node('input','');yearField.type='number';yearField.min='1';yearField.max='9999';
+    yearLabel.append(yearField);box.append(yearLabel);
     const label=node('label','Attach a Solaris Skunk Werks or Solaris Armor Werks design');
     const input=node('input','');
     input.type='file';input.accept='.ssw,.saw';label.append(input);box.append(label);
@@ -563,9 +615,17 @@ const MechLibrary = (() => {
       input.disabled=true;
       try{
         if(!isUnit(file.name)||file.size>200000)throw Error('Choose an .ssw or .saw file up to 200 KB.');
-        const xml=await file.text();
+        let xml=await file.text();
         if(/<!DOCTYPE|<!ENTITY/i.test(xml))throw Error('Design XML cannot include a DOCTYPE or entities.');
         const unit=parseUnit(xml);
+        if(introductionYear(unit,null)===null){
+          const year=validYear(yearField.value);
+          if(year===null)throw Error('Enter the introduction year, then attach the design again.');
+          const element=unit.querySelector(':scope > year')||unit.ownerDocument.createElement('year');
+          element.textContent=String(year);
+          if(!element.parentNode)unit.append(element);
+          xml=new XMLSerializer().serializeToString(unit.ownerDocument);
+        }
         const details=unitDetails(unit);
         if(!details.title)throw Error('The design is missing its name.');
         const ext=unit.localName==='mech'?'.ssw':'.saw';
