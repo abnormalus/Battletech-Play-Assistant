@@ -4,8 +4,11 @@ const Infrastructure=(()=>{
   ['auxiliary','Auxiliary Support Station',5,7,5,20],['standard','Standard Support Station',10,8,5,50],
   ['heavy','Heavy Support Station',18,11,10,100],['hardened','Hardened Support Station',25,12,15,100],
   ['industrial','Industrial Support Complex',32,12,12,200]
- ].map(([id,name,cost,dc,th,isc])=>({id:'infrastructure-'+id,name,costs:[cost],kind:'Support Facilities',mp:0,tmm:0,dc,th,isc,
+ ].map(([id,name,cost,dc,th,isc])=>({id:'infrastructure-'+id,name,costs:[cost],kind:'Support Infrastructure',artGroup:isc>=100?'industrial':'support',mp:0,tmm:0,dc,th,isc,
   introductionYear:2500,homebrew:true,infrastructureOnly:true,specials:'Immobile, Objective, ISC'+isc}));
+ const permanentCard={id:'infrastructure-permanent',name:'Permanent Underground Support',kind:'Support Infrastructure',mp:0,tmm:0,
+  homebrew:true,printOnly:true,infrastructureOnly:true,introductionYear:2500,artGroup:'shelter',specials:'ISC(X), Protected',
+  notes:'Scenario-defined baseline infrastructure. Protected from ordinary damage and available only through the scenario.'};
  const profiles={
   'Temporary camp':[0,15,4],'Remote settlement':[5,15,5],'Mining outpost':[10,25,6],
   'Industrial facility':[20,50,8],'Small military station':[30,60,9],
@@ -380,5 +383,5 @@ const Infrastructure=(()=>{
     (site.engineering.length?'\nField Engineering · Map '+(site.map||site.name)+'\n'+FieldEngineering.briefing(site):'');
   }).concat(phaseBriefings(entry)).join('\n\n');
  }
- return {facilities,restore,stats,generate,auto,installationsFor,act,renderSites,briefing};
+ return {facilities,permanentCard,restore,stats,generate,auto,installationsFor,act,renderSites,briefing};
 })();
