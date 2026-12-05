@@ -2,7 +2,7 @@
 'use strict';
 const fields = {
  force: [['name','Force name'],['commander','Commanding officer'],['scale','Scale','number'],['bv','Available BV','number'],['bsp','Battlefield Support Points','number']],
- contract: [['name','Contract name'],['employer','Employer'],['parentFaction','Parent faction'],['opforFaction','OPFOR faction'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea'],['chainName','Chain name'],['chainPart','Chapter','number'],['chainTotal','Total chapters','number'],['chainCarryover','Incoming battlefield effects','textarea'],['chainId','Generated chain ID'],['chainTempo','Repair window'],['chainReward','Personnel reward'],['prototypeTransfer','Prototype retention terms'],['prototypePlatform','Prototype platform'],['militiaUnits','Militia detachment'],['militiaShare','Militia deployment share'],['militiaMinimum','Minimum militia survivors']],
+ contract: [['name','Contract name'],['employer','Employer'],['parentFaction','Parent faction'],['opforFaction','OPFOR faction'],['location','Contract location'],['action','Type of action'],['scale','Scale','number'],['base','Base pay %','number'],['baseSP','Base pay SP','number'],['support','Support %','number'],['supportMode','Support type'],['supportSP','Support SP','number'],['transport','Transportation %','number'],['transportSP','Transportation SP','number'],['salvage','Salvage %','number'],['salvageMode','Salvage type'],['salvageSP','Salvage SP','number'],['command','Command terms'],['months','Length in months','number'],['starting','Starting warchest SP','number'],['reputation','Starting reputation','number'],['brief','Mission briefing','textarea'],['planning','Offer logistics','textarea'],['infrastructureTracks','Planned combat engagements'],['infrastructureTransit','Transit phases'],['chainName','Chain name'],['chainPart','Chapter','number'],['chainTotal','Total chapters','number'],['chainCarryover','Incoming battlefield effects','textarea'],['chainId','Generated chain ID'],['chainTempo','Repair window'],['chainReward','Personnel reward'],['prototypeTransfer','Prototype retention terms'],['prototypePlatform','Prototype platform'],['militiaUnits','Militia detachment'],['militiaShare','Militia deployment share'],['militiaMinimum','Minimum militia survivors']],
  employment: [['employer','Employer'],['unit','Unit'],['assignment','Assignment'],['forces','Forces committed'],['from','Start date','date'],['until','End date','date'],['location','Reporting location'],['transport','Transportation coverage %','number'],['pay','Monthly remuneration SP','number'],['support','Support and repairs'],['salvage','Salvage terms'],['command','Command rights'],['terms','Additional terms','textarea'],['employerSignature','Employer signatory'],['unitSignature','Unit signatory']],
  roster: [['unit','Unit / variant'],['bv','Battle Value','number'],['scrap','Scrap value SP','number'],['abilities','Unit abilities'],['damage','Damage','textarea'],['repair','Repair status'],['notes','In-play notes','textarea']],
  pilots: [['name','Name'],['gunnery','Gunnery','number'],['piloting','Piloting','number'],['advance','Advances','number'],['experience','Experience'],['training','Training history','textarea'],['availability','Availability'],['special','Existing ability notes','textarea'],['legacySpaSlots','Existing noted ability count','number'],['legacySpaPoints','Existing noted SPA points','number']],
@@ -188,7 +188,7 @@ function loadChainBranch(entry,index){
  const offer=ContractBoard.fromSeed({system:inherited.location,scale:inherited.scale,traveling:1},missionCatalog,seed).find(item=>!item.travels&&!item.militia&&!item.trial);
  const {name,action,objective,version,...chain}=branch;
  state.contract={...offerTerms(offer),...chain,starting,reputation,name,action,employer:inherited.employer,parentFaction:inherited.parentFaction,opforFaction:inherited.opforFaction,location:inherited.location,
-  months:'1',planning:'Operational term: 1 month',
+  months:'1',planning:'Operational term: 1 month',infrastructureTracks:'1',infrastructureTransit:'0',
   brief:'Primary objective: '+objective+'\nRepair window: '+repairWindows[chain.chainTempo]};
  state.draft={id,base:{...offer.steps},steps:{...offer.steps},scale:offer.scale,grossTravel:0,travels:false};
  active='contract';save();render();
@@ -278,7 +278,12 @@ function signContract() {
   exchanges:budget?.credits||0,steps:state.draft?{...state.draft.steps}:undefined,
   offeredSteps:state.draft?{...state.draft.base}:undefined,objectives:MissionObjectives.generate(contract)});
  active='history';save();render();
- BattlefieldSupport.bindContract(state.history.at(-1));
+ const entry=state.history.at(-1);
+ Infrastructure.auto(entry);
+ entry.objectives=MissionObjectives.withInfrastructure(entry.objectives,Infrastructure.installationsFor(entry));
+ BattlefieldSupport.bindContract(entry);
+ BattlefieldSupport.applyInfrastructureSchedule(entry);
+ render();
  notify('Contract signed and added to MSRB History.');
 }
 function missionGoal(entry,goal,tier,options,slot=0){
@@ -444,10 +449,11 @@ function signedContractPrint(entry){
   '<h1>'+esc(contract.name)+'</h1><p><strong>Contract scale '+esc(scale)+'</strong> · Signed contract'+
   '</p><p><strong>Campaign date</strong> · '+esc(printCampaignDate(entry)||'Not set')+'</p>'+
   '<p>'+esc(entry.company||agreement.unit||'')+(entry.startMonth?' · Start month '+esc(entry.startMonth):'')+'</p>'+
-  group('Signed terms',terms(contract,fields.contract,['name','scale','brief','planning','starting','reputation','prototypeTransfer','prototypePlatform','militiaUnits','militiaShare','militiaMinimum',...chainFields]))+
+  group('Signed terms',terms(contract,fields.contract,['name','scale','brief','planning','starting','reputation','prototypeTransfer','prototypePlatform','militiaUnits','militiaShare','militiaMinimum','infrastructureTracks','infrastructureTransit',...chainFields]))+
   group('Contract chain',block(chainTitle(contract))+block(contract.chainCarryover))+
   group('Mission briefing',block(brief.brief))+group('Prototype loan',block(prototypeLoan(entry)?.unit))+
   group('Training detachment',block(ContractBoard.militiaPlan(contract)?.units.join(', ')))+
+  group('Installations and garrisons',block(Infrastructure.briefing(entry)))+
   group('Mission objectives',objectives,'objectives')+
   group('Mission planning',block(brief.planning))+
   group('Employment agreement',terms(agreement,fields.employment,repeated),'agreement')+
@@ -483,7 +489,7 @@ function renderHistory() {
     (entry.resolution?'<p>'+esc(entry.resolution.outcome)+(entry.resolution.month?' · Month '+entry.resolution.month:'')+' · Settlement '+fmt.format(entry.resolution.paid)+' SP · Scrap proceeds '+fmt.format(entry.resolution.scrap)+' SP · Reputation '+fmt.format(entry.resolution.rep)+'</p><p>'+esc(entry.resolution.notes)+'</p>':'')+
     prototypeHistory(entry)+militiaHistory(entry)+
     (entry.training?.length?'<details><summary>Personnel training</summary><ul>'+entry.training.map(row=>'<li>'+esc(row.name)+' · '+(row.ability?esc(row.ability):esc(row.skill)+' '+row.before+' → '+row.after)+' · '+fmt.format(row.cost)+' SP</li>').join('')+'</ul></details>':'')+
-    chainHistory(entry)+renderMissionObjectives(entry)+renderMissionTwist(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+
+    chainHistory(entry)+Infrastructure.renderSites(entry)+renderMissionObjectives(entry)+renderMissionTwist(entry)+(c.brief?'<details><summary>Original mission briefing</summary><pre>'+esc(c.brief)+'</pre></details>':'')+
     (c.planning?'<details><summary>Mission planning</summary><pre>'+esc(c.planning)+'</pre></details>':'')+'</article>';
  }).join('');
  return '<section class="sheet"><h2>MSRB History</h2><p>'+(state.history.length===1?'1 signed contract':state.history.length+' signed contracts')+'</p></section>'+
@@ -762,7 +768,7 @@ function resolveContract(event) {
  save();render();notify('Contract resolved and settlement recorded.');
 }
 const storageKey = 'mercenaries-campaign-v1';
-const fresh = () => ({version:1,month:1,campaignStart:'',force:{},contract:{},employment:{},roster:[],pilots:[],formations:[],ledger:[],support:BattlefieldSupport.fresh(),spaRules:SpecialPilotAbilities.defaults(),board:{options:{traveling:6,model:'standard'}},history:[],draft:null});
+const fresh = () => ({version:1,month:1,campaignStart:'',force:{},contract:{},employment:{},roster:[],pilots:[],formations:[],ledger:[],support:BattlefieldSupport.fresh(),installations:[],spaRules:SpecialPilotAbilities.defaults(),board:{options:{traveling:6,model:'standard'}},history:[],draft:null});
 function localDate(){const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-');}
 const numeric = v => Number.isFinite(Number(v)) ? Number(v) : 0;
 function validated(source) {
@@ -770,6 +776,7 @@ function validated(source) {
  source={...source,roster:source.vehicleRoster??source.roster,pilots:source.pilotRoster??source.pilots,ledger:source.financialLedger??source.ledger};
  const cleaned = fresh();
  cleaned.support=BattlefieldSupport.restore(source.support);
+ cleaned.installations=Infrastructure.restore(source.installations);
  cleaned.spaRules=SpecialPilotAbilities.restoreSettings(source.spaRules);
  const safeId=id=>typeof id==='string'&&/^[a-z0-9-]{1,72}$/i.test(id);
  const acceptId=(id,used)=>{const next=safeId(id)&&!used.has(id)?id:crypto.randomUUID();used.add(next);return next;};
@@ -1006,7 +1013,7 @@ function render() {
  } else if(active==='pilots'){
    panel.innerHTML=renderPilots();
  } else if(active==='contract'){
-   panel.innerHTML=campaignTimePanel()+'<section class="sheet"><h2>Company finances</h2><p id="companyFinances"></p></section><section class="sheet"><div class="section-head"><h2>Mercenary contract record</h2><button class="primary" data-action="sign-contract">Sign contract</button></div><div class="fields">'+fields.contract.filter(([key])=>key!=='brief'&&key!=='planning'&&!chainFields.includes(key)&&key!=='prototypeTransfer'&&key!=='prototypePlatform'&&!key.startsWith('militia')).map(field=>control('contract',field)).join('')+'</div></section>'+
+   panel.innerHTML=campaignTimePanel()+'<section class="sheet"><h2>Company finances</h2><p id="companyFinances"></p></section><section class="sheet"><div class="section-head"><h2>Mercenary contract record</h2><button class="primary" data-action="sign-contract">Sign contract</button></div><div class="fields">'+fields.contract.filter(([key])=>key!=='brief'&&key!=='planning'&&!key.startsWith('infrastructure')&&!chainFields.includes(key)&&key!=='prototypeTransfer'&&key!=='prototypePlatform'&&!key.startsWith('militia')).map(field=>control('contract',field)).join('')+'</div></section>'+
     '<section class="sheet"><button type="button" data-action="mark-global">Mark contract global</button>'+control('contract',fields.contract.find(([key])=>key==='brief'))+
     '<details><summary>Mission planning</summary>'+control('contract',fields.contract.find(([key])=>key==='planning'))+'</details></section>' +chainControls()+negotiationPanel()+'<section class="sheet"><div class="section-head"><h2>Financial ledger</h2><button class="primary" data-action="add" data-group="ledger">Add transaction</button></div><p>Coverage and payments add to the balance. Enter costs as positive amounts to subtract them.</p>'+
      (state.ledger.length?'<div class="ledger"><table><thead><tr>'+fields.ledger.map(([,label])=>'<th scope="col">'+label+'</th>').join('')+'<th scope="col">Balance</th><th scope="col">Actions</th></tr></thead><tbody>'+
@@ -1302,6 +1309,7 @@ $('#panel').addEventListener('click',event=>{
  }
  if(action==='export'){exportBackup();return;}
  if(action==='advance-month'){advanceMonth();return;}
+ if(action==='installation-history'){active='history';render();return;}
  if(action==='resolve-contract'){openResolution();return;}
  if(action==='sign-contract'){signContract();return;}
  if(action==='manual-terms'){
@@ -1421,7 +1429,7 @@ function offerTerms(o){
   scale:String(o.scale),base:String(o.base),baseSP:String(o.monthly),months:String(o.months),
   support:String(o.support),supportMode:o.supportMode,supportSP:'',transport:String(o.transportation),transportSP:String(o.coveredTravel),
   salvage:o.salvageMode==='Exchange'?'':String(o.salvage),salvageMode:o.salvageMode,salvageSP:'',command:o.command,
-  brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o),prototypeTransfer:o.trial?.transfer?'eligible':'',prototypePlatform:o.trial?.platform||'',
+  brief:ContractBoard.missionBriefing(o),planning:ContractBoard.missionPlanning(o),infrastructureTracks:String(o.tracks),infrastructureTransit:String(o.transit),prototypeTransfer:o.trial?.transfer?'eligible':'',prototypePlatform:o.trial?.platform||'',
   militiaUnits:o.militia?.units.join('\n')||'',militiaShare:o.militia?.share?String(o.militia.share):'',militiaMinimum:o.militia?String(o.militia.minimum):'',...o.chain};
 }
 async function readGlobalContracts(){
@@ -1566,6 +1574,7 @@ function loadOffer(index) {
  BattlefieldSupport.beginOffer({id,name:state.contract.name,months:o.months,scale:o.scale});
 }
 $('#panel').addEventListener('submit',event=>{
+ if(Infrastructure.act(event))return;
  const dilemma=event.target.dataset.dilemmaDecision;
  if(dilemma){
   event.preventDefault();

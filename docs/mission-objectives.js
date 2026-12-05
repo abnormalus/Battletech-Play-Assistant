@@ -274,7 +274,7 @@ const MissionObjectives=(()=>{
   const rule=maps.get(raw.id);
   const air=tier==='S'&&/^air-[1-8]$/.test(raw.id);
   const bonus=tier==='S'&&/^twist-T\d{3}$/.test(raw.id)&&twistMetadata.get(raw.id.slice(6))?.createsSecondaryObjective;
-  const militia=tier==='S'&&raw.id==='militia-survival';
+  const militia=tier==='S'&&/^(militia-survival|infrastructure-(protect|attack))$/.test(raw.id);
   if(raw.id!=='briefing'&&!rule?.id.startsWith(tier)&&!bonus&&!air&&!militia)return null;
   if(raw.id==='briefing'&&tier!=='P')return null;
   const title=limited(raw.title,160)||rule?.title;
@@ -294,9 +294,18 @@ const MissionObjectives=(()=>{
   const secondaries=[];
   for(const item of saved.slice(0,5)){
    const goal=restoreGoal(item,'S');
-   if(goal&&(allowed.delete(goal.id)||(/^(?:twist-|air-)/.test(goal.id)||goal.id==='militia-survival')&&!secondaries.some(saved=>saved.id===goal.id)))secondaries.push(goal);
+   if(goal&&(allowed.delete(goal.id)||(/^(?:twist-|air-)/.test(goal.id)||/^(militia-survival|infrastructure-)/.test(goal.id))&&!secondaries.some(saved=>saved.id===goal.id)))secondaries.push(goal);
   }
   return {primary:main,secondaries,modifier:modifiers.some(([name])=>name===raw.modifier)?raw.modifier:''};
+ }
+ function withInfrastructure(objectives,sites){
+  if(!objectives||!sites.length||objectives.secondaries.some(goal=>goal.id.startsWith('infrastructure-')))return objectives;
+  const site=sites[0],friendly=site.side==='Friendly';
+  const goal={id:friendly?'infrastructure-protect':'infrastructure-attack',category:objectives.primary.category,
+   title:friendly?'Protect the installation':'Disrupt the installation',
+   condition:friendly?'Keep the GM-designated support facility or organic garrison operational through the engagement.':
+    'Capture or disable a GM-designated logistical facility at the enemy installation.'};
+  return restore({...objectives,secondaries:[...objectives.secondaries.slice(0,4),goal]});
  }
  function generate(contract){
   const briefing=String(contract.brief||'').match(/^Primary objective:\s*(.+)$/im)?.[1]||'';
@@ -433,6 +442,10 @@ const MissionObjectives=(()=>{
   ["T115","Desperate defenders","The enemy is defending its own community rather than pursuing military conquest."],
   ["T116","Friendly fire orders","The employer demands the destruction of former allied forces."],
   ["T117","Abandoned allies","The employer orders withdrawal while allied personnel remain trapped."],
+  ["T142","Interdicted supply route","Local supply deliveries have been interrupted. The GM can set a temporary loss of sustainment or set up a resupply objective."],
+  ["T143","Emergency reinforcement","The employer offers replacement vehicles, spare parts or a prefabricated support station."],
+  ["T144","Infrastructure sabotage","Suspected sabotage has damaged the installation’s support network."],
+  ["T145","Forgotten maintenance vault","An inspection discovers an old workshop and stockpile beneath the installation."],
   ["T141","Opposition buyout","The opposition offers twice the signed monthly pay to abandon the employer. Accepting costs 2 reputation and terminates the contract."],
   ["T118","Honor versus profit","Honoring an existing commitment means forfeiting a lucrative opportunity."],
   ["T119","Conflicting contracts","Two legitimate employers have issued incompatible contracts."],
@@ -480,7 +493,7 @@ const MissionObjectives=(()=>{
  const opportunities=new Set([4,18,24,25,28,29,36,38,46,47,50,51,63,64,65,70,77,80,82]);
  const intelligenceQuality={Excellent:.05,Good:.10,Average:.20,Poor:.35,Unreliable:.50,Unknown:.30};
  const rankOf=id=>Number(id.slice(1));
- const twistRank=id=>{const rank=rankOf(id);return rank>=101?5:rank>=86||opportunities.has(rank)?3:majorTwists.has(rank)?2:1;};
+ const twistRank=id=>{const rank=rankOf(id);if(rank>=142)return rank===142||rank===144?2:3;return rank>=101?5:rank>=86||opportunities.has(rank)?3:majorTwists.has(rank)?2:1;};
  const ruleGroups=[
   {ids:[1,5,13,17,23],requiredTags:['search'],possibleTriggers:['First objective investigated','Objective discovered']},
   {ids:[16,21],requiredTags:['personnel','extraction'],possibleTriggers:['Objective discovered','Extraction begins']},
@@ -542,6 +555,11 @@ const MissionObjectives=(()=>{
    possibleTriggers:['Deployment','First contact','Designated turn'],
    requiresAdditionalOPFOR:false,requiresAdditionalBSP:false,changesPrimaryObjective:false,createsSecondaryObjective:false,
    followUpContract:null,playerRevealText,gmInstructions:''};
+  if(number>=142){
+   meta.requiredTags=['infrastructure'];
+   meta.gmInstructions=number===143?'Add an asset using Employer reinforcement if the employer authorizes it.':
+    'Decide the exact effect and duration before play. Record any change to baseline ISC as an explicit scenario event.';
+  }
   if(number===141){meta.requiredTags=['generated-chain'];meta.polarity='mixed';}
   for(const {ids,...rules} of ruleGroups)if(ids.includes(number))Object.assign(meta,rules);
   if(number===89||number===99)meta.possibleTriggers=['Designated location investigated','Objective recovered','Mission completion'];
@@ -602,6 +620,7 @@ const MissionObjectives=(()=>{
   const intel=quality(level);
   const tags=missionTags(entry);
   if(entry.contract?.chainId)tags.add('generated-chain');
+  if(entry.objectives?.secondaries.some(goal=>goal.id.startsWith('infrastructure-')))tags.add('infrastructure');
   const eligible=[...twistMetadata.values()].filter(meta=>meta.requiredTags.every(tag=>tags.has(tag))&&
    !meta.excludedTags.some(tag=>tags.has(tag)));
   const roll=Math.random();
@@ -646,5 +665,5 @@ const MissionObjectives=(()=>{
    events:saved.events.map(event=>({...twistMetadata.get(event.id),...event,revealed:saved.revealed.includes(event.id),decision:saved.decisions?.[event.id]}))};
  }
  const byId=id=>maps.get(id);
- return {fields,modifiers,primary,statuses,candidates,restore,generate,byId,rollTwist,restoreTwist,twistDetails,intelligenceQuality,quality};
+ return {fields,modifiers,primary,statuses,candidates,restore,generate,withInfrastructure,byId,rollTwist,restoreTwist,twistDetails,intelligenceQuality,quality};
 })();
