@@ -13,6 +13,7 @@ const Infrastructure=(()=>{
  };
  const logistics={'Poorly supplied':1.5,Standard:2,'Well-supported':2.5,'Major logistical installation':3};
  const statuses=['Operational','Under construction','Damaged','Unsupported','Nonfunctional','Under repair','Destroyed','Removed'];
+ let lastEngineeringSite='';
  const acquisition=['Organic garrison','Standard BSP','Employer reinforcement','Captured infrastructure','Scenario event'];
  const live=asset=>['Operational','Damaged'].includes(asset.status);
  const text=(x,n=120)=>typeof x==='string'?x.slice(0,n):'';
@@ -45,7 +46,7 @@ const Infrastructure=(()=>{
     location:text(site.location),map:text(site.map),chain:text(site.chain),contract:text(site.contract),
     side:site.side==='Enemy'?'Enemy':'Friendly',engaged:text(site.engaged),importance:text(site.importance),wealth:text(site.wealth),
     logistics:Object.hasOwn(logistics,site.logistics)?site.logistics:'Standard',baseline:number(site.baseline),
-    override:Number.isInteger(site.override)?number(site.override):null,starting:number(site.starting),permanent:text(site.permanent,1000),sites,assets,
+    override:Number.isInteger(site.override)?number(site.override):null,starting:number(site.starting),permanent:text(site.permanent,1000),sites,assets,engineering:FieldEngineering.restore(site.engineering),
     log:(Array.isArray(site.log)?site.log:[]).slice(-500).filter(row=>row&&typeof row.note==='string').map(row=>({phase:text(row.phase),note:text(row.note,500),cost:number(row.cost)})),
     supplements:Object.fromEntries(Object.entries(site.supplements||{}).slice(-120).map(([key,value])=>[key,number(value)])),
     enemyBudgets:Object.fromEntries(Object.entries(site.enemyBudgets||{}).slice(-120).map(([key,value])=>[key,number(value)]))}];
@@ -85,7 +86,7 @@ const Infrastructure=(()=>{
    chain:entry.contract.chainId||'',location:(entry.contract.location||'').trim(),map:'',importance:high>=60?'Strategic':'Local',
    wealth:condition==='Poorly supplied'?'Limited':high>=60?'Substantial':'Moderate',logistics:condition,override,baseline:0,starting:0,
    permanent:high>=60?'Permanent workshops and protected utilities included in baseline ISC.':'',sites:Array.from({length:count},(_,i)=>'Site '+(i+1)),
-   assets:[],log:[],supplements:{},enemyBudgets:{},engaged:''};
+   assets:[],engineering:[],log:[],supplements:{},enemyBudgets:{},engaged:''};
   const preferred=condition==='Poorly supplied'?
    ['asset-mg-nest','asset-primitive-twin-aa-cannon','asset-foot','asset-primitive-heavy-aa-battery','asset-vedette']:
    ['asset-mg-nest','asset-foot','asset-light-aa-gun-emplacement','asset-medium-emplacement','asset-vedette','asset-lrm-carrier','asset-j-edgar'];
@@ -173,9 +174,16 @@ const Infrastructure=(()=>{
   const enemyCommitted=()=>site.log.filter(row=>row.phase===phase).reduce((sum,row)=>sum+row.cost,0);
   const spend=(cost,kind)=>site.side==='Friendly'?BattlefieldSupport.spendInfrastructure(entry,cost,kind):
    !context.quiet&&enemyCommitted()+cost<=(site.enemyBudgets?.[phase]||0);
+  if(type.startsWith('fe-')){
+   lastEngineeringSite=site.id;
+   const fund=cost=>site.side==='Friendly'?BattlefieldSupport.spendInfrastructure(entry,cost,'engineering'):
+    enemyCommitted()+cost<=(site.enemyBudgets?.[phase]||0);
+   const error=FieldEngineering.act(type,site,data,phase,fund,record);
+   return error?reject(error):done('Field engineering record saved.');
+  }
   if(type==='enemy-budget'){
    const amount=number(get('cost'));
-   if(site.side!=='Enemy'||context.quiet||amount<enemyCommitted())return reject('Enter an enemy allowance that covers existing commitments during a combat phase.');
+   if(site.side!=='Enemy'||amount<enemyCommitted())return reject('Enter an enemy allowance that covers existing commitments for this phase.');
    (site.enemyBudgets??={})[phase]=amount;
    return done('Enemy standard BSP allowance recorded.');
   }
@@ -186,7 +194,7 @@ const Infrastructure=(()=>{
    return done('Installation details saved.');
   }
   if(type==='phase'){
-   if((data.has('quiet')&&installationsFor(entry).some(item=>item.engaged===phase))||!BattlefieldSupport.setInfrastructureQuiet(entry,data.has('quiet')))return reject('A phase with BSP commitments cannot become quiet.');
+   if((data.has('quiet')&&installationsFor(entry).some(item=>item.engaged===phase))||!BattlefieldSupport.setInfrastructureQuiet(entry,data.has('quiet')))return reject('A phase with BSP commitments cannot change type.');
    return done(data.has('quiet')?'Quiet phase recorded.':'Combat phase recorded.');
   }
   if(type==='baseline'){
@@ -338,17 +346,17 @@ const Infrastructure=(()=>{
     ' · Total '+s.total+' · Used '+s.used+' · Unused '+s.remaining+' · Excess '+s.excess+'</p>'+
     (site.permanent?'<p>'+esc(site.permanent)+'</p>':'')+
     (current?form('phase',site,'<label class="inline-check"><input type="checkbox" name="quiet"'+(context.quiet?' checked':'')+'> Quiet phase</label>'+submit('Set phase type')):'')+
-    (current&&site.side==='Enemy'&&!context.quiet?form('enemy-budget',site,
+    (current&&site.side==='Enemy'?form('enemy-budget',site,
      field('cost','Enemy standard BSP allowance',site.enemyBudgets?.[phase]||'','number')+submit('Set enemy allowance')):'')+
     (current&&!context.quiet?form('supplement',site,field('cost','Supplemental BSP','','number')+submit('Fund sustainment')):'')+
-    details+purchase+rows+
+    details+FieldEngineering.render(site,{current,engaged:site.engaged===phase,expanded:current&&lastEngineeringSite===site.id,form,field,option,submit})+purchase+rows+
     (current&&!context.quiet?(site.engaged===phase?form('end-engagement',site,submit('End garrison engagement')):form('deploy',site,submit('Confirm garrison deployment'))):'')+
     (site.log.length?'<details><summary>Infrastructure log</summary><ul>'+site.log.slice().reverse().map(item=>'<li>'+esc(item.note)+(item.cost?' · '+item.cost+' BSP':'')+'</li>').join('')+'</ul></details>':'')+'</section>';
   }).join('');
-  return content||add?'<details class="sheet"><summary>Installations and organic garrisons'+(sites.length?' ('+sites.length+')':'')+'</summary>'+
+  return content||add?'<details class="sheet"'+(current&&sites.some(site=>site.id===lastEngineeringSite)?' open':'')+'><summary>Installations and organic garrisons'+(sites.length?' ('+sites.length+')':'')+'</summary>'+
    (sites.length?'<details><summary>Phase briefings</summary><ul>'+phaseBriefings(entry).map(line=>'<li>'+esc(line)+'</li>').join('')+'</ul></details>':'')+
    (current&&sites.length?'<p>Phase '+context.month+' · '+(context.quiet?'Quiet':'Combat')+' · '+context.budget+' standard BSP · Construction '+context.construction+
-     ' · Repairs/replacement '+context.repair+' · Supplemental '+context.sustainment+' · '+context.remaining+' BSP unallocated</p>':'')+add+content+'</details>':'';
+     ' · Repairs/replacement '+context.repair+' · Supplemental '+context.sustainment+' · Field Engineering '+context.engineering+' · '+context.remaining+' BSP unallocated</p>':'')+add+content+'</details>':'';
  }
  function phaseBriefings(entry){
   const sites=installationsFor(entry);
@@ -362,13 +370,14 @@ const Infrastructure=(()=>{
    'Disrupt the support network and isolate the garrison.',
    'Secure or disable the installation before opposing reinforcements arrive.'];
   let engagement=0;
-  return timeline.map(({month,quiet})=>'Phase '+month+'/'+timeline.length+' · '+(quiet?'Quiet · authorized construction and repairs may continue.':
+  return timeline.map(({month,quiet})=>'Phase '+month+'/'+timeline.length+' · '+(quiet?'Quiet · standard BSP may fund Field Engineering and minefields. Previously funded work may continue.':
    site.name+' · '+(site.side==='Enemy'?enemy:friendly)[engagement++%3]));
  }
  function briefing(entry){
   return installationsFor(entry).map(site=>{
    const summary=stats(site,phaseKey(entry,phaseContext(entry).month));
-   return site.name+' ('+site.side+') · '+site.starting+' starting IBSP · '+summary.total+' ISC\n'+site.assets.map(row=>assetCard(row.card).name+' · '+row.status+' · '+row.cost+' BSP').join('\n');
+   return site.name+' ('+site.side+') · '+site.starting+' starting IBSP · '+summary.total+' ISC\n'+site.assets.map(row=>assetCard(row.card).name+' · '+row.status+' · '+row.cost+' BSP').join('\n')+
+    (site.engineering.length?'\nField Engineering · Map '+(site.map||site.name)+'\n'+FieldEngineering.briefing(site):'');
   }).concat(phaseBriefings(entry)).join('\n\n');
  }
  return {facilities,restore,stats,generate,auto,installationsFor,act,renderSites,briefing};

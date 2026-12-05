@@ -121,3 +121,9 @@ dialog::backdrop{background:#061012b8}dialog h3{margin-top:1rem}.inline-check{di
 
 .bsp-abilities dt{color:#ff929d;font-weight:700}
 .bsp-abilities dd{margin:.2rem 0 .65rem}
+
+.fe-map{display:grid;grid-template-columns:repeat(var(--fe-columns),3.25rem);grid-auto-rows:2.85rem;gap:.15rem;overflow:auto;padding:.2rem .2rem 1.65rem}
+.fe-map>div{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);display:grid;place-content:center;text-align:center;background:#26373b;color:#e8efed;font-size:.7rem}
+.fe-map>div[data-even]{transform:translateY(1.5rem)}
+.fe-map>.fe-occupied{background:#795825;color:#fff}
+.fe-map strong{line-height:1}

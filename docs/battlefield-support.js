@@ -304,6 +304,7 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
      units:Array.isArray(value?.units)?value.units.filter(x=>typeof x==='string').slice(0,1000):[],
      pilots:Array.isArray(value?.pilots)?value.pilots.filter(x=>typeof x==='string').slice(0,1000):[],
      quiet:value?.quiet===true,construction:validNumber(value?.construction,100000)?value.construction:0,
+     engineering:validNumber(value?.engineering,100000)?value.engineering:0,
      repair:validNumber(value?.repair,100000)?value.repair:0,sustainment:validNumber(value?.sustainment,100000)?value.sustainment:0,
      confirmed:value?.confirmed===true
     }]))};
@@ -335,7 +336,7 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
  function openDeployment(){
   const current=selected(),contract=plan(),dialog=$('#bsp-deployment');
   if(!contract)return;
-  if(current.quiet){notify('This quiet phase has no deployment BSP.');return;}
+  if(current.quiet){notify('Use Manage installations to spend quiet-phase BSP on Field Engineering and minefields.');return;}
   dialog.querySelector('h2').textContent='Deployment · Month '+contract.month;
   dialog.querySelector('[name="scale"]').value=current.scale;
   const areas=dialog.querySelector('[data-bsp-units]');
@@ -399,10 +400,11 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
   const contract=plan();
   const month=Math.max(1,Math.min(Number(entry.contract.months)||1,(entry.resolution?.month||state.month)-entry.startMonth+1));
   const value=contract?.id===entry.signedAt?contract.months[month]:entry.supportPlan?.months?.[month];
-  const charges={construction:value?.construction||0,repair:value?.repair||0,sustainment:value?.sustainment||0};
-  const budget=value?.quiet?0:value?.budget||0;
+  const charges={construction:value?.construction||0,repair:value?.repair||0,sustainment:value?.sustainment||0,engineering:value?.engineering||0};
+  const scale=value?.scale||Math.max(1,Math.min(100,Math.floor(Number(entry.contract.scale)||1)));
+  const budget=value?.quiet?limits(scale,0).base:value?.budget||0;
   return {month,quiet:Boolean(value?.quiet),budget,...charges,remaining:Math.max(0,budget-(value?.entries||[]).reduce((sum,row)=>sum+row.cost,0)-
-   charges.construction-charges.repair-charges.sustainment)};
+   charges.construction-charges.repair-charges.sustainment-charges.engineering)};
  }
  function infrastructureSchedule(entry){
   const contract=plan()?.id===entry.signedAt?plan():entry.supportPlan;
@@ -411,13 +413,15 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
  }
  function spendInfrastructure(entry,cost,kind){
   const phase=infrastructurePhase(entry),contract=plan(),current=selected();
-  if(contract?.id!==entry.signedAt||contract.month!==phase.month||phase.quiet||!current.confirmed||cost>phase.remaining)return false;
+  const elapsed=state.month-entry.startMonth+1;
+  if(contract?.id!==entry.signedAt||contract.month!==phase.month||elapsed!==phase.month||
+   (phase.quiet?kind!=='engineering':!current.confirmed)||cost>phase.remaining)return false;
   current[kind]=(current[kind]||0)+cost;
   return true;
  }
  function setInfrastructureQuiet(entry,quiet){
   const phase=infrastructurePhase(entry),contract=plan(),current=contract?.months[phase.month];
-  if(contract?.id!==entry.signedAt||!current||(quiet&&(current.entries.length||phase.construction||phase.repair||phase.sustainment)))return false;
+  if(contract?.id!==entry.signedAt||!current||(quiet!==Boolean(current.quiet)&&(current.entries.length||phase.construction||phase.repair||phase.sustainment||phase.engineering)))return false;
   current.quiet=quiet;
   if(quiet)current.confirmed=false;
   return true;
@@ -446,7 +450,7 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
  }
  function carryAssets(){
   const contract=plan(),current=selected();
-  if(!contract||contract.month<=1||!current.confirmed)return;
+  if(!contract||contract.month<=1||!current.confirmed||current.quiet)return;
   const entries=contract.months[contract.month-1]?.entries||[];
   const already=new Set(current.entries.map(entry=>entry.carriedFrom).filter(Boolean));
   const carry=entries.filter(entry=>!byId.get(entry.asset).strike&&!entry.used&&!already.has(entry.id));
@@ -458,8 +462,8 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
   refresh();
   notify(carry.length?carry.length+' assets kept in this month’s BSP budget.':'No additional unexpended assets to keep.');
  }
- const budget=()=>selected().quiet?0:selected().budget??(plan()?0:Math.max(0,Math.min(100000,Math.floor(numeric(state.force.bsp)))));
- const allocated=()=>selected().entries.reduce((sum,entry)=>sum+entry.cost,0)+(selected().construction||0)+(selected().repair||0)+(selected().sustainment||0);
+ const budget=()=>selected().quiet?limits(selected().scale||1,0).base:selected().budget??(plan()?0:Math.max(0,Math.min(100000,Math.floor(numeric(state.force.bsp)))));
+ const allocated=()=>selected().entries.reduce((sum,entry)=>sum+entry.cost,0)+(selected().construction||0)+(selected().repair||0)+(selected().sustainment||0)+(selected().engineering||0);
  const remaining=()=>budget()-allocated();
  const uses=card=>card.uses||1;
  let filter='',availableYear='',kind='',scope='all',affordable=false,openEntry,openCard;
@@ -717,9 +721,9 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
   const mission=selected();
   const contract=plan();
   const signing=activeContract();
-  const installationButton=signing&&Infrastructure.installationsFor(signing).length?'<button type="button" data-action="installation-history">Manage installations</button>':'';
+  const installationButton=signing?'<button type="button" data-action="installation-history">Manage installations</button>':'';
   const monthControls=contract?'<div class="actions"><strong>'+esc(contract.name)+'</strong><label>Contract month<select id="bsp-month">'+Array.from({length:contract.length},(_,i)=>'<option value="'+(i+1)+'"'+(contract.month===i+1?' selected':'')+'>'+(i+1)+'</option>').join('')+'</select></label><button data-bsp-deploy>Set deployment</button>'+ (contract.month>1?'<button data-bsp-keep>Keep assets</button>':'')+'</div><p>'+ (mission.confirmed?'Scale '+mission.scale+' · '+money(mission.deployed)+' deployed BV · '+limits(mission.scale,mission.deployed).base+' base BSP + '+limits(mission.scale,mission.deployed).bonus+' converted BSP':'Set the deployment to calculate this month’s BSP.')+'</p>':'';
-  return '<section class="sheet bsp-planner"><div class="section-head"><h2>Battlefield Support</h2>'+(!contract?'<button type="button" data-bsp-reset>New mission</button>':'')+'</div>'+monthControls+installationButton+(mission.quiet?'<p>Quiet phase · no new BSP allowance.</p>':'')+(!contract?
+  return '<section class="sheet bsp-planner"><div class="section-head"><h2>Battlefield Support</h2>'+(!contract?'<button type="button" data-bsp-reset>New mission</button>':'')+'</div>'+monthControls+installationButton+(mission.quiet?'<p>Quiet phase · base BSP is available for Field Engineering and minefields. Unused BSP expires at phase end.</p>':'')+(!contract?
    '<form id="bsp-budget" class="fields"><label>Mission name<input name="name" maxlength="100" value="'+esc(mission.name)+'"></label>'+
    '<label>BSP allowance<input type="number" name="budget" min="0" max="100000" step="1" required value="'+budget()+'"></label>'+
    '<button type="submit">Set mission budget</button></form>':'')+
@@ -869,6 +873,8 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
    body.insertAdjacentHTML('beforeend','<div class="actions bsp-card-actions"><output>'+esc(uses(card)>1?left+' / '+uses(card)+' groupings left':left?'Available':card.interception?'Destroyed':'Expended')+'</output>'+
     '<button class="primary" data-bsp-use '+(left?'':'disabled')+'>'+(card.interception?'Mark destroyed':uses(card)>1?'Spend one grouping':card.strike?'Expend strike':'Expend asset')+'</button>'+
     (entry.used?'<button data-bsp-undo>'+(card.interception?'Undo destruction':'Undo use')+'</button>':'<button data-bsp-remove>Remove from loadout</button>')+'</div>');
+  }else if(selected().quiet){
+   body.insertAdjacentHTML('beforeend','<p>Quiet-phase purchases are handled under Field Engineering in MSRB History.</p>');
   }else if(!card.printOnly&&!card.infrastructureOnly){
    const fallback=card.costs?'':'<label>Mission BSP cost<input name="cost" type="number" min="0" max="100000" step="1" required></label><small>The reference provides PV but no mission BSP price for this asset.</small>';
    const buttons=card.costs?.length>1?
@@ -993,5 +999,5 @@ const catalog=[...Infrastructure.facilities,...aerospaceDefenseAssets,...antiAir
   return supportCatalog.filter(card=>!card.printOnly).map(card=>card.id+' = '+card.name+(card.costs?' ('+card.costs.join('/')+' BSP)':''));
  }
  return {fresh,restore,render,listen,beginOffer,bindContract,campaignMonth,participation,applyInfrastructureSchedule,infrastructurePhase,infrastructureSchedule,spendInfrastructure,setInfrastructureQuiet,
-  infrastructureCards:()=>persistentCatalog,infrastructureCard:id=>persistentById.get(id),openReferenceSheet,exportAssetIds,objectiveCards:kind=>supportCatalog.filter(card=>card.printOnly&&(!kind||inCategory(card,kind)))};
+  infrastructureCards:()=>persistentCatalog,infrastructureCard:id=>persistentById.get(id),engineeringMinefield:id=>byId.get(id),openReferenceSheet,exportAssetIds,objectiveCards:kind=>supportCatalog.filter(card=>card.printOnly&&(!kind||inCategory(card,kind)))};
 })();
